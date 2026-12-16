@@ -78,8 +78,15 @@
     return 'rgb(' + r + ',' + g + ',' + b + ')';
   }
 
-  Renderer.prototype.draw = function (state, ui) {
+  /** How far between the last two game steps to draw moving things (0 to 1), for smooth motion on any screen. */
+  function lerp(from, to, a) {
+    if (typeof from !== 'number' || Math.abs(to - from) > 60) return to; // a jump (new serve, portal): no blending
+    return from + (to - from) * a;
+  }
+
+  Renderer.prototype.draw = function (state, ui, alpha) {
     var ctx = this.ctx;
+    this.alpha = typeof alpha === 'number' ? alpha : 1;
     ctx.save();
     if (this.shake > 0) ctx.translate((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake);
     this.drawBackground(ctx, state);
@@ -225,7 +232,7 @@
   };
 
   Renderer.prototype.drawPaddle = function (ctx, state) {
-    var p = state.paddle, x = p.x - p.w / 2, y = p.y;
+    var p = state.paddle, x = lerp(p.prevX, p.x, this.alpha) - p.w / 2, y = p.y;
     var glow = state.effects.catch ? '#f9c74f' : state.effects.laser ? '#ff5d8f' : state.effects.shrink ? '#8d99ae' : state.effects.wide ? '#3ddc97' : '#4cc9f0';
     var dim = S.paddleDim(state);   // Wide Paddle about to end: blink
     ctx.save();
@@ -251,6 +258,7 @@
     var core = fire ? '#ffd166' : state.effects.mega ? '#fff3c4' : '#ffffff', halo = fire ? '#ff6b00' : state.effects.mega ? '#ffd166' : '#9be7ff';
     for (var i = 0; i < state.balls.length; i++) {
       var b = state.balls[i];
+      var bx = lerp(b.px, b.x, this.alpha), by = lerp(b.py, b.y, this.alpha);
       // trail
       for (var t = 0; t < b.trail.length; t += 2) {
         var a = (t / b.trail.length) * (fire ? 0.6 : 0.3);
@@ -261,11 +269,11 @@
       ctx.fillStyle = core;
       // a ghost ball fades while it rises through bricks
       if (ghost) ctx.globalAlpha = b.vy < 0 ? 0.35 : 0.85;
-      ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(bx, by, b.r, 0, 7); ctx.fill();
       if (ghost) {
         ctx.globalAlpha = 1; ctx.shadowBlur = 0;
         ctx.strokeStyle = '#e0e1ff'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 3, 0, 7); ctx.stroke();
+        ctx.beginPath(); ctx.arc(bx, by, b.r + 3, 0, 7); ctx.stroke();
         ctx.setLineDash([]); ctx.lineWidth = 1;
       }
       ctx.shadowBlur = 0;
@@ -277,7 +285,8 @@
         var off = Math.max(-1, Math.min(1, sb.stickOffset / (state.paddle.w / 2)));
         var ang = off * Math.PI / 3;
         ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.setLineDash([4, 6]);
-        ctx.beginPath(); ctx.moveTo(sb.x, sb.y); ctx.lineTo(sb.x + Math.sin(ang) * 70, sb.y - Math.cos(ang) * 70); ctx.stroke();
+        var sx = lerp(sb.px, sb.x, this.alpha), sy = lerp(sb.py, sb.y, this.alpha);
+        ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + Math.sin(ang) * 70, sy - Math.cos(ang) * 70); ctx.stroke();
         ctx.setLineDash([]);
       }
     }

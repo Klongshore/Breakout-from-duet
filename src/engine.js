@@ -26,7 +26,9 @@
   var MAX_CAPSULES = 4;
   var MAX_BOUNCE = Math.PI / 3;       // 60 degrees either side of straight up
   var MIN_VERTICAL = 0.28;            // keeps balls from skimming sideways forever
-  var PADDLE_SPEED = 820;             // paddle speed while an arrow is held
+  var PADDLE_SPEED = 640;             // top paddle speed while an arrow is held (pixels per second)
+  var PADDLE_ACCEL = 3800;            // how fast it picks up speed: top speed in about a sixth of a second
+  var PADDLE_BRAKE = 7600;            // how fast it slows when the arrow is let go: stops in about a twelfth of a second
   var WIDE_GROW = 1.6;                // Wide Paddle size
   var SHRINK = 0.75;                  // Shrink size
   var WIDE_WARN = 3;                  // seconds before Wide Paddle ends that the paddle blinks
@@ -80,7 +82,7 @@
       effects: {},                 // effect name -> seconds left
       net: false,
       portals: null,               // [{x, y}, {x, y}] while the portal power-up runs
-      paddle: { x: W / 2, y: PADDLE_Y, h: PADDLE_H, w: 76, baseW: 76 },
+      paddle: { x: W / 2, y: PADDLE_Y, h: PADDLE_H, w: 76, baseW: 76, vx: 0, prevX: W / 2 },
       rally: 1,
       combo: 0,
       laserCooldown: 0,
@@ -118,6 +120,8 @@
     state.paddle.baseW = state.params.paddleWidth;
     state.paddle.w = state.params.paddleWidth;
     state.paddle.x = W / 2;
+    state.paddle.prevX = W / 2;
+    state.paddle.vx = 0;
     state.bannerTimer = 2.5;
     resetServe(state);
     emit(state, 'levelStart', { level: index + 1, name: state.levels[index].name });
@@ -195,6 +199,9 @@
   function update(state, dt, input) {
     input = input || {};
     state.time += dt;
+    // remember where things were, so the screen can draw smoothly between steps
+    state.paddle.prevX = state.paddle.x;
+    for (var pi = 0; pi < state.balls.length; pi++) { state.balls[pi].px = state.balls[pi].x; state.balls[pi].py = state.balls[pi].y; }
     if (state.bannerTimer > 0) state.bannerTimer -= dt;
 
     if (state.mode === 'cleared') {
@@ -241,10 +248,23 @@
     var p = state.paddle;
     var target = targetPaddleWidth(state);
     p.w += (target - p.w) * Math.min(1, dt * 10);
-    if (typeof input.pointerX === 'number') p.x = input.pointerX;
-    if (input.left) p.x -= PADDLE_SPEED * dt;
-    if (input.right) p.x += PADDLE_SPEED * dt;
-    p.x = clamp(p.x, p.w / 2, W - p.w / 2);
+    if (typeof input.pointerX === 'number') {
+      // used by the test autopilot only; players move the paddle with the arrows
+      p.x = input.pointerX;
+      p.vx = 0;
+    } else {
+      // arrows: speed up smoothly while held, glide to a quick stop when let go
+      var dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+      var want = dir * PADDLE_SPEED;
+      var rate = (dir !== 0 && (p.vx === 0 || (p.vx > 0) === (dir > 0))) ? PADDLE_ACCEL : PADDLE_BRAKE;
+      var change = rate * dt;
+      if (Math.abs(want - p.vx) <= change) p.vx = want;
+      else p.vx += want > p.vx ? change : -change;
+      p.x += p.vx * dt;
+    }
+    var lo = p.w / 2, hi = W - p.w / 2;
+    if (p.x <= lo) { p.x = lo; if (p.vx < 0) p.vx = 0; }
+    if (p.x >= hi) { p.x = hi; if (p.vx > 0) p.vx = 0; }
   }
 
   function tickEffects(state, dt) {
@@ -642,7 +662,7 @@
     breakableLeft: breakableLeft,
     targetBallSpeed: targetBallSpeed,
     targetPaddleWidth: targetPaddleWidth, paddleBlinking: paddleBlinking, paddleDim: paddleDim,
-    PADDLE_SPEED: PADDLE_SPEED, WIDE_GROW: WIDE_GROW, SHRINK: SHRINK, WIDE_WARN: WIDE_WARN,
+    PADDLE_SPEED: PADDLE_SPEED, PADDLE_ACCEL: PADDLE_ACCEL, PADDLE_BRAKE: PADDLE_BRAKE, WIDE_GROW: WIDE_GROW, SHRINK: SHRINK, WIDE_WARN: WIDE_WARN,
     brickColor: brickColor,
     makeBall: makeBall
   };

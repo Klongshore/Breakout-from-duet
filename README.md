@@ -8,7 +8,7 @@ Or open `index.html` straight from a copy of this repo (double-click it). Everyt
 
 ## How to play
 
-- **Move:** hold the ◀ and ▶ buttons under the playing field, or the arrow keys (or A and D). The mouse and touch don't move the paddle directly.
+- **Move:** hold the ◀ and ▶ buttons under the playing field, or the arrow keys (or A and D). The paddle picks up speed smoothly while you hold an arrow, keeps going as long as you hold it, and glides to a quick stop when you let go. The mouse and touch don't move the paddle directly.
 - **Launch the ball / fire lasers:** the Launch button between the arrows, a click or tap on the playing field, or Space.
 - **The paddle starts small.** Catch a W capsule to widen it for 20 seconds. It blinks for its last 3 seconds before it shrinks back.
 - **Pause:** P or Esc. **Sound on/off:** M.

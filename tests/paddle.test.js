@@ -74,17 +74,76 @@ test('shrink makes the paddle three quarters of its size', () => {
   assert.ok(Math.abs(g.paddle.w - base * 0.75) < 1);
 });
 
-test('holding the right arrow moves the paddle right at paddle speed', () => {
+test('holding the right arrow builds up to full paddle speed and keeps going', () => {
+  const g = gameWith(['1111111111111']);
+  g.paddle.x = g.paddle.w / 2;
+  for (let i = 0; i < 60; i++) E.update(g, 1 / 120, { right: true });
+  assert.equal(g.paddle.vx, E.PADDLE_SPEED);
+  const x = g.paddle.x;
+  for (let i = 0; i < 12; i++) E.update(g, 1 / 120, { right: true });
+  assert.ok(Math.abs(g.paddle.x - (x + E.PADDLE_SPEED * 0.1)) < 0.01, `moved to ${g.paddle.x}`);
+});
+
+test('pressing an arrow never jumps the paddle: each step moves it at most a few pixels', () => {
+  const g = gameWith(['1111111111111']);
+  let last = g.paddle.x, biggest = 0;
+  for (let i = 0; i < 240; i++) {
+    E.update(g, 1 / 120, { right: i % 40 < 12, left: i % 40 >= 30 });
+    biggest = Math.max(biggest, Math.abs(g.paddle.x - last));
+    last = g.paddle.x;
+  }
+  assert.ok(biggest <= E.PADDLE_SPEED / 120 + 1e-9, `biggest step ${biggest}`);
+});
+
+test('the first moment of a press moves the paddle only a little, then faster', () => {
   const g = gameWith(['1111111111111']);
   const x0 = g.paddle.x;
+  E.update(g, 1 / 120, { right: true });
+  const first = g.paddle.x - x0;
   for (let i = 0; i < 30; i++) E.update(g, 1 / 120, { right: true });
-  assert.ok(Math.abs(g.paddle.x - (x0 + E.PADDLE_SPEED * 0.25)) < 1, `moved to ${g.paddle.x}`);
+  const x1 = g.paddle.x;
+  E.update(g, 1 / 120, { right: true });
+  assert.ok(first > 0 && first < (g.paddle.x - x1) / 2, `first ${first}, later ${g.paddle.x - x1}`);
+});
+
+test('a quick tap of an arrow nudges the paddle a short smooth distance', () => {
+  const g = gameWith(['1111111111111']);
+  const x0 = g.paddle.x;
+  for (let i = 0; i < 12; i++) E.update(g, 1 / 120, { right: true }); // a 0.1 second tap
+  for (let i = 0; i < 30; i++) E.update(g, 1 / 120, {});
+  const moved = g.paddle.x - x0;
+  assert.equal(g.paddle.vx, 0);
+  assert.ok(moved > 5 && moved < 40, `moved ${moved}`);
+});
+
+test('letting go of an arrow brings the paddle to a stop within a tenth of a second', () => {
+  const g = gameWith(['1111111111111']);
+  g.paddle.x = 100;
+  for (let i = 0; i < 60; i++) E.update(g, 1 / 120, { right: true });
+  for (let i = 0; i < 12; i++) E.update(g, 1 / 120, {});
+  assert.equal(g.paddle.vx, 0);
+});
+
+test('the paddle keeps moving for the whole time an arrow is held', () => {
+  const g = gameWith(['1111111111111']);
+  g.paddle.x = g.paddle.w / 2;
+  let last = g.paddle.x;
+  for (let i = 0; i < 100; i++) {
+    E.update(g, 1 / 120, { right: true });
+    assert.ok(g.paddle.x > last, `stalled at step ${i}`);
+    last = g.paddle.x;
+  }
+});
+
+test('the default paddle top speed is gentler than before', () => {
+  assert.ok(E.PADDLE_SPEED <= 650, `speed ${E.PADDLE_SPEED}`);
 });
 
 test('holding the left arrow stops the paddle at the left wall', () => {
   const g = gameWith(['1111111111111']);
   step(g, 3, { left: true });
   assert.ok(Math.abs(g.paddle.x - g.paddle.w / 2) < 0.01);
+  assert.equal(g.paddle.vx, 0);
 });
 
 test('with no arrow held the paddle stays where it is', () => {
@@ -108,11 +167,25 @@ function arrowPilot(g, rng, state) {
       let u = (x - lo) % (2 * span); if (u < 0) u += 2 * span;
       x = lo + (u > span ? 2 * span - u : u);
     }
-    if (rng() < 0.01) state.aim = (rng() - 0.5) * g.paddle.w * 0.6;
+    if (rng() < 0.01) {
+      // now and then pick a brick to aim at, the way a player lines up a shot; otherwise aim loosely
+      const left = g.bricks.filter(b => b.alive && b.type !== 'steel');
+      const brick = left.length && rng() < 0.5 ? left[Math.floor(rng() * left.length)] : null;
+      if (brick) {
+        const angle = Math.atan2(brick.x + brick.w / 2 - x, E.PADDLE_Y - (brick.y + brick.h / 2));
+        const off = Math.max(-0.9, Math.min(0.9, angle / (Math.PI / 3)));
+        state.aim = -off * g.paddle.w / 2;
+      } else {
+        state.aim = (rng() - 0.5) * g.paddle.w * 0.6;
+      }
+    }
     target = x + state.aim;
   }
-  const d = target - g.paddle.x;
-  return { left: d < -4, right: d > 4, launch: g.mode === 'serve' || rng() < 0.02, fire: true };
+  // let go early enough to glide to a stop on the target
+  const d = target - g.paddle.x, v = g.paddle.vx;
+  const stopping = v * Math.abs(v) / (2 * E.PADDLE_BRAKE);
+  const gap = d - stopping;
+  return { left: gap < -3, right: gap > 3, launch: g.mode === 'serve' || rng() < 0.02, fire: true };
 }
 
 for (const [i, level] of LEVELS.entries()) {

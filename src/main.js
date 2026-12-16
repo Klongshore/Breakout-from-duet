@@ -159,14 +159,14 @@
       e.preventDefault();
       Audio.unlock();
       if (e.pointerType === 'touch') ui.touch = true;
+      if (e.button > 0) return;            // left button, finger or pen only
       pointers[e.pointerId] = true;
-      try { btn.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ }
       btn.classList.add('held');
       onDown();
     });
-    btn.addEventListener('pointerup', up);
-    btn.addEventListener('pointercancel', up);
-    btn.addEventListener('lostpointercapture', up);
+    // keep moving for as long as the press lasts, even if the finger or mouse drifts off the button
+    root.addEventListener('pointerup', up);
+    root.addEventListener('pointercancel', up);
     btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     btn.addEventListener('click', function (e) { e.preventDefault(); });
     return function release() { pointers = {}; btn.classList.remove('held'); };
@@ -239,7 +239,7 @@
       acc = 0;
     }
     renderer.step(dt);
-    renderer.draw(game || demoState, ui);
+    renderer.draw(game || demoState, ui, screen === 'playing' ? acc / STEP : 1);
     root.requestAnimationFrame(frame);
   }
 

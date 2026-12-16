@@ -119,7 +119,7 @@ input, textarea { user-select: text; }
   height: var(--controls-h); padding: 10px 12px; flex: none;
 }
 .controls.off { visibility: hidden; }
-.controls button { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; }
+.controls button { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .controls .arrow {
   flex: 1 1 0; max-width: 260px; height: 100%; padding: 0;
   font-size: 30px; line-height: 1; border-radius: 12px;
