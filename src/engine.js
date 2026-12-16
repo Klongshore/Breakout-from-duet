@@ -32,6 +32,9 @@
   var LASER_COOLDOWN = 0.28;
   var CATCH_HOLD = 2.5;               // seconds a caught ball waits before launching itself
   var START_LIVES = 3, MAX_LIVES = 9;
+  var MEGA_R = BALL_R * 2;
+  var PORTAL_R = 20;
+  var PORTAL_COOLDOWN = 0.35;         // seconds before a ball can use a portal again
 
   function mulberry32(seed) {
     var a = seed >>> 0;
@@ -72,6 +75,7 @@
       bricks: [], balls: [], capsules: [], lasers: [],
       effects: {},                 // effect name -> seconds left
       net: false,
+      portals: null,               // [{x, y}, {x, y}] while the portal power-up runs
       paddle: { x: W / 2, y: PADDLE_Y, h: PADDLE_H, w: 104, baseW: 104 },
       rally: 1,
       combo: 0,
@@ -106,6 +110,7 @@
     state.lasers = [];
     state.effects = {};
     state.net = false;
+    state.portals = null;
     state.paddle.baseW = state.params.paddleWidth;
     state.paddle.w = state.params.paddleWidth;
     state.paddle.x = W / 2;
@@ -126,7 +131,7 @@
   }
 
   function makeBall(x, y, vx, vy) {
-    return { x: x, y: y, vx: vx, vy: vy, r: BALL_R, stuck: false, stickOffset: 0, stickTimer: 0, lost: false, trail: [] };
+    return { x: x, y: y, vx: vx, vy: vy, r: BALL_R, stuck: false, stickOffset: 0, stickTimer: 0, lost: false, trail: [], portalCd: 0 };
   }
 
   function emit(state, type, data) {
@@ -235,6 +240,7 @@
       if (state.effects[name] <= 0) {
         delete state.effects[name];
         if (name === 'catch') releaseCaught(state);
+        if (name === 'portal') state.portals = null;
         emit(state, 'effectEnd', { effect: name });
       }
     }
@@ -298,8 +304,12 @@
 
   function updateBalls(state, dt) {
     var speed = targetBallSpeed(state);
+    var radius = state.effects.mega ? MEGA_R : BALL_R;
     for (var i = 0; i < state.balls.length; i++) {
       var b = state.balls[i];
+      b.r += (radius - b.r) * Math.min(1, dt * 8);
+      if (Math.abs(b.r - radius) < 0.05) b.r = radius;
+      if (b.portalCd > 0) b.portalCd -= dt;
       if (b.stuck) {
         b.x = clamp(state.paddle.x + b.stickOffset, b.r, W - b.r);
         b.y = PADDLE_Y - b.r - 0.5;
@@ -315,6 +325,7 @@
         b.y += b.vy * sdt;
         collideWalls(state, b);
         if (b.lost) break;
+        if (state.portals) usePortals(state, b);
         collidePaddle(state, b);
         collideBricks(state, b);
       }
@@ -380,8 +391,43 @@
     return { nx: nx, ny: ny, depth: depth };
   }
 
+  function usePortals(state, b) {
+    if (b.portalCd > 0) return;
+    for (var i = 0; i < 2; i++) {
+      var p = state.portals[i];
+      if (Math.hypot(b.x - p.x, b.y - p.y) > PORTAL_R) continue;
+      var out = state.portals[1 - i];
+      var sp = Math.hypot(b.vx, b.vy) || 1;
+      var gap = PORTAL_R + b.r + 1;
+      b.x = out.x + (b.vx / sp) * gap;
+      b.y = out.y + (b.vy / sp) * gap;
+      b.portalCd = PORTAL_COOLDOWN;
+      b.trail = [];
+      emit(state, 'portal', { fromX: p.x, fromY: p.y, x: out.x, y: out.y });
+      return;
+    }
+  }
+
+  /** Open two linked portals in the open space between the bricks and the paddle, one on each side. */
+  function openPortals(state) {
+    var lowest = BRICK.top;
+    for (var i = 0; i < state.bricks.length; i++) {
+      var b = state.bricks[i];
+      if (b.alive) lowest = Math.max(lowest, b.y + b.h);
+    }
+    var minY = Math.min(lowest + 40, 440), maxY = 450;
+    var y1 = minY + state.rng() * (maxY - minY);
+    var y2 = minY + state.rng() * (maxY - minY);
+    var x1 = 110 + state.rng() * 200;
+    var x2 = W - 110 - state.rng() * 200;
+    state.portals = [{ x: x1, y: y1 }, { x: x2, y: y2 }];
+  }
+
   function collideBricks(state, b) {
     var fire = !!state.effects.fire;
+    // a ghost ball rises through everything and only collides on the way down
+    if (state.effects.ghost && b.vy < 0) return;
+    var power = state.effects.mega ? 2 : 1;
     var best = null, bestHit = null;
     for (var i = 0; i < state.bricks.length; i++) {
       var brick = state.bricks[i];
@@ -404,7 +450,7 @@
     b.x += bestHit.nx * bestHit.depth;
     b.y += bestHit.ny * bestHit.depth;
     keepSteep(b);
-    damageBrick(state, best, 1, 'ball');
+    damageBrick(state, best, power, 'ball');
   }
 
   function damageBrick(state, brick, amount, source) {
@@ -419,8 +465,9 @@
       brick.hp -= 1;
       state.score += 10;
       emit(state, 'reveal', { x: brick.x + brick.w / 2, y: brick.y + brick.h / 2 });
-      if (source !== 'fire' && source !== 'blast') return;
-      amount = brick.hp;
+      if (source === 'fire' || source === 'blast') amount = brick.hp;
+      else if (amount > 1) amount -= 1;
+      else return;
     }
     brick.hp -= amount;
     state.score += 10;
@@ -484,7 +531,8 @@
       case 'shrink': delete state.effects.wide; state.effects.shrink = def.duration; break;
       case 'slow': delete state.effects.fast; state.effects.slow = def.duration; break;
       case 'fast': delete state.effects.slow; state.effects.fast = def.duration; break;
-      case 'laser': case 'catch': case 'fire': state.effects[type] = def.duration; break;
+      case 'laser': case 'catch': case 'fire': case 'ghost': case 'mega': state.effects[type] = def.duration; break;
+      case 'portal': state.effects.portal = def.duration; openPortals(state); break;
       case 'net': state.net = true; break;
       case 'life': state.lives = Math.min(MAX_LIVES, state.lives + 1); break;
       case 'multi': splitBalls(state); break;
@@ -503,6 +551,7 @@
         var a = 0.45 * k;
         var cos = Math.cos(a), sin = Math.sin(a);
         var nb = makeBall(o.x, o.y, o.vx * cos - o.vy * sin, o.vx * sin + o.vy * cos);
+        nb.r = o.r;
         keepSteep(nb);
         state.balls.push(nb);
       }
@@ -542,6 +591,7 @@
     state.lasers = [];
     state.effects = {};
     state.net = false;
+    state.portals = null;
     if (state.lives <= 0) {
       state.lives = 0;
       state.mode = 'over';
@@ -563,6 +613,7 @@
   }
 
   return {
+    MEGA_R: MEGA_R, PORTAL_R: PORTAL_R,
     W: W, H: H, TOP: TOP, BRICK: BRICK, PADDLE_Y: PADDLE_Y, PADDLE_H: PADDLE_H, BALL_R: BALL_R, NET_Y: NET_Y, MAX_BALLS: MAX_BALLS,
     mulberry32: mulberry32,
     createGame: createGame,

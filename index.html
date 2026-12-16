@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Shatterline: a brick-breaking game</title>
-  <meta name="claude:search" content="Shatterline is an original paddle-and-ball brick-breaking arcade game. Move the paddle with the mouse, touch or arrow keys to bounce a glowing ball into neon bricks across 24 levels that get harder. Falling capsules give power-ups such as a wider paddle, multi-ball, slow ball, lasers, catch, fireball and a safety net. A classic block-breaker in the same genre as other paddle-and-ball games.">
-  <meta name="description" content="Shatterline: an original paddle-and-ball brick-breaking game with 24 levels and 10 power-ups.">
+  <meta name="claude:search" content="Shatterline is an original paddle-and-ball brick-breaking arcade game. Move the paddle with the mouse, touch or arrow keys to bounce a glowing ball into neon bricks across 24 levels that get harder. Falling capsules give power-ups such as a wider paddle, multi-ball, slow ball, lasers, portals, ghost ball and mega ball, and a built-in level editor lets players design, save and play their own levels. A classic block-breaker in the same genre as other paddle-and-ball games.">
+  <meta name="description" content="Shatterline: an original paddle-and-ball brick-breaking game with 24 levels, 13 power-ups and a level editor.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='5' width='12' height='6' rx='2' fill='%234cc9f0'/%3E%3Crect x='17' y='5' width='12' height='6' rx='2' fill='%23f72585'/%3E%3Ccircle cx='16' cy='19' r='3' fill='white'/%3E%3Crect x='8' y='25' width='16' height='4' rx='2' fill='%239fb7d9'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -18,9 +18,10 @@
       <p class="tag">Break every brick. Catch the capsules. Survive 24 levels.</p>
       <div class="row">
         <button id="play" class="primary">Play</button>
-        <label class="select">Start at level
+        <label class="select">Start at
           <select id="startLevel"></select>
         </label>
+        <button id="openEditor">Level editor</button>
       </div>
       <details>
         <summary>How to play</summary>
@@ -41,6 +42,7 @@
       <div class="col">
         <button id="resume" class="primary">Resume</button>
         <button id="restartLevel">Restart level</button>
+        <button id="backToEditorP" class="hidden">Back to editor</button>
         <button id="quit">Quit to title</button>
       </div>
     </section>
@@ -50,8 +52,34 @@
       <p id="endText"></p>
       <div class="col">
         <button id="again" class="primary">Play again</button>
+        <button id="backToEditor" class="hidden">Back to editor</button>
         <button id="toTitle">Title screen</button>
       </div>
+    </section>
+
+    <section id="editor" class="overlay editor hidden" aria-label="Level editor">
+      <div class="ed-top">
+        <input id="edName" maxlength="40" placeholder="Level name" aria-label="Level name">
+        <button id="edTest" class="primary">Test play</button>
+        <button id="edSave">Save</button>
+        <button id="edClose">Done</button>
+      </div>
+      <div id="edPalette" class="ed-palette" role="radiogroup" aria-label="Brick to paint"></div>
+      <div id="edGrid" class="ed-grid" aria-label="Level grid"></div>
+      <p id="edMsg" class="ed-msg" role="status">Pick a brick, then click or drag on the grid. Right-click erases.</p>
+      <div class="ed-tools">
+        <button id="edUndo">Undo</button>
+        <button id="edMirror">Mirror left to right</button>
+        <button id="edNew">Clear</button>
+        <label>Open <select id="edLoad"></select></label>
+        <button id="edDelete">Delete saved level</button>
+      </div>
+      <details class="ed-share">
+        <summary>Share or import as text</summary>
+        <p class="hint">Copy this text to keep or share a level. To add it to the game for good, the same rows can go in <code>src/levels.js</code>. Paste a level here and press Load from text to open one.</p>
+        <textarea id="edText" rows="8" spellcheck="false" aria-label="Level as text"></textarea>
+        <div class="row"><button id="edCopy">Copy text</button><button id="edImport">Load from text</button></div>
+      </details>
     </section>
 
     <button id="pauseBtn" class="corner hidden" aria-label="Pause">II</button>
@@ -62,6 +90,7 @@
   <script src="src/engine.js"></script>
   <script src="src/audio.js"></script>
   <script src="src/render.js"></script>
+  <script src="src/editor.js"></script>
   <script src="src/main.js"></script>
 </body>
 </html>

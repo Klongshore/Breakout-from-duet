@@ -31,6 +31,7 @@
       case 'reveal': this.burst(e.x, e.y, '#c77dff', 8, 140); break;
       case 'explode': this.burst(e.x, e.y, '#ffb703', 36, 380); this.burst(e.x, e.y, '#ef233c', 20, 260); this.shake = Math.max(this.shake, 9); break;
       case 'lifeLost': this.shake = Math.max(this.shake, 12); break;
+      case 'portal': this.burst(e.fromX, e.fromY, '#4cc9f0', 10, 160); this.burst(e.x, e.y, '#ff8c42', 10, 160); break;
       case 'netUsed': this.burst(e.x, S.NET_Y, '#90e0ef', 16, 200); break;
       case 'powerup': this.floaters.push({ text: e.name, x: e.x, y: S.PADDLE_Y - 24, t: 1.4, color: e.good ? '#ffffff' : '#ff6b6b' }); break;
       case 'levelClear': this.floaters.push({ text: '+' + e.bonus + ' clear bonus', x: S.W / 2, y: 360, t: 2, color: '#f9c74f' }); break;
@@ -84,6 +85,7 @@
     if (state) {
       this.drawBricks(ctx, state);
       this.drawNet(ctx, state);
+      this.drawPortals(ctx, state);
       this.drawCapsules(ctx, state);
       this.drawLasers(ctx, state);
       this.drawPaddle(ctx, state);
@@ -172,6 +174,30 @@
     ctx.shadowBlur = 0; ctx.lineWidth = 1;
   };
 
+  Renderer.prototype.drawPortals = function (ctx, state) {
+    if (!state.portals) return;
+    var colors = ['#4cc9f0', '#ff8c42'];
+    var left = state.effects.portal || 0;
+    var fade = left < 2 ? 0.4 + 0.6 * Math.abs(Math.sin(state.time * 10)) : 1;
+    for (var i = 0; i < 2; i++) {
+      var p = state.portals[i];
+      ctx.save();
+      ctx.globalAlpha = fade;
+      ctx.translate(p.x, p.y);
+      var g = ctx.createRadialGradient(0, 0, 2, 0, 0, S.PORTAL_R);
+      g.addColorStop(0, 'rgba(0,0,0,0.9)'); g.addColorStop(0.7, 'rgba(10,10,30,0.6)'); g.addColorStop(1, colors[i]);
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(0, 0, S.PORTAL_R, 0, 7); ctx.fill();
+      ctx.shadowColor = colors[i]; ctx.shadowBlur = 16;
+      ctx.strokeStyle = colors[i]; ctx.lineWidth = 3;
+      for (var k = 0; k < 3; k++) {
+        var a = state.time * (i ? -3 : 3) + k * 2.094;
+        ctx.beginPath(); ctx.arc(0, 0, S.PORTAL_R + 1, a, a + 1.3); ctx.stroke();
+      }
+      ctx.restore();
+    }
+  };
+
   Renderer.prototype.drawCapsules = function (ctx, state) {
     for (var i = 0; i < state.capsules.length; i++) {
       var c = state.capsules[i];
@@ -216,8 +242,8 @@
   };
 
   Renderer.prototype.drawBalls = function (ctx, state) {
-    var fire = !!state.effects.fire;
-    var core = fire ? '#ffd166' : '#ffffff', halo = fire ? '#ff6b00' : '#9be7ff';
+    var fire = !!state.effects.fire, ghost = !!state.effects.ghost;
+    var core = fire ? '#ffd166' : state.effects.mega ? '#fff3c4' : '#ffffff', halo = fire ? '#ff6b00' : state.effects.mega ? '#ffd166' : '#9be7ff';
     for (var i = 0; i < state.balls.length; i++) {
       var b = state.balls[i];
       // trail
@@ -228,7 +254,15 @@
       }
       ctx.shadowColor = halo; ctx.shadowBlur = fire ? 22 : 14;
       ctx.fillStyle = core;
+      // a ghost ball fades while it rises through bricks
+      if (ghost) ctx.globalAlpha = b.vy < 0 ? 0.35 : 0.85;
       ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 7); ctx.fill();
+      if (ghost) {
+        ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#e0e1ff'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 3, 0, 7); ctx.stroke();
+        ctx.setLineDash([]); ctx.lineWidth = 1;
+      }
       ctx.shadowBlur = 0;
     }
     if (state.mode === 'serve' || state.balls.some(function (b) { return b.stuck; })) {
@@ -275,25 +309,29 @@
     ctx.textAlign = 'center'; ctx.fillStyle = '#e6edff';
     ctx.fillText('LEVEL ' + (state.levelIndex + 1) + ' / ' + state.levels.length, 400, 22);
     // lives as small paddles
-    ctx.textAlign = 'right';
-    for (var i = 0; i < Math.min(state.lives, 9); i++) {
-      ctx.fillStyle = '#4cc9f0';
-      roundRect(ctx, S.W - 18 - i * 24, 17, 18, 8, 4); ctx.fill();
+    ctx.fillStyle = '#4cc9f0';
+    if (state.lives <= 5) {
+      for (var i = 0; i < state.lives; i++) { roundRect(ctx, S.W - 32 - i * 24, 17, 18, 8, 4); ctx.fill(); }
+    } else {
+      roundRect(ctx, S.W - 72, 17, 18, 8, 4); ctx.fill();
+      ctx.fillStyle = '#e6edff'; ctx.textAlign = 'left';
+      ctx.fillText('\u00d7 ' + state.lives, S.W - 48, 22);
     }
     // active effects
     var keys = Object.keys(state.effects);
     if (state.net) keys.push('net');
-    var x = 500;
+    // active power-ups: a row of small timers just under the HUD strip
+    var x = 10;
     for (var k = 0; k < keys.length; k++) {
       var def = S.POWERUPS[keys[k]];
-      var left = keys[k] === 'net' ? 1 : state.effects[keys[k]] / def.duration;
+      var left = keys[k] === 'net' ? 1 : Math.max(0, state.effects[keys[k]] / def.duration);
       ctx.fillStyle = 'rgba(255,255,255,0.12)';
-      roundRect(ctx, x, 12, 24, 20, 5); ctx.fill();
+      roundRect(ctx, x, S.TOP + 4, 22, 18, 5); ctx.fill();
       ctx.fillStyle = def.color;
-      roundRect(ctx, x, 12 + 20 * (1 - left), 24, 20 * left, 5); ctx.fill();
-      ctx.fillStyle = '#10131a'; ctx.textAlign = 'center'; ctx.font = 'bold 12px system-ui, sans-serif';
-      ctx.fillText(def.label, x + 12, 23);
-      x += 28;
+      ctx.fillRect(x, S.TOP + 4 + 18 * (1 - left), 22, 18 * left);
+      ctx.fillStyle = '#10131a'; ctx.textAlign = 'center'; ctx.font = 'bold 11px system-ui, sans-serif';
+      ctx.fillText(def.label, x + 11, S.TOP + 14);
+      x += 26;
     }
     if (ui.muted) { ctx.fillStyle = '#9fb3d9'; ctx.textAlign = 'left'; ctx.font = '12px system-ui, sans-serif'; ctx.fillText('muted', 280, 22); }
   };

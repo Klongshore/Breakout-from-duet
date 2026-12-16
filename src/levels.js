@@ -243,5 +243,85 @@
     return cells;
   }
 
-  return { COLS: COLS, MAX_ROWS: MAX_ROWS, LEVELS: LEVELS, levelParams: levelParams, parseLevel: parseLevel };
+  var ROW_PATTERN = /^[.1-5#*?]{13}$/;
+
+  /**
+   * Breakable bricks that no ball can ever reach because steel walls them off.
+   * Floods from the open space under the grid; breakable bricks count as passable.
+   */
+  function findSealedBricks(def) {
+    var rows = def.rows.length;
+    var seen = {};
+    var stack = [];
+    for (var c = 0; c < COLS; c++) stack.push([c, rows]);
+    while (stack.length) {
+      var cell = stack.pop(), col = cell[0], row = cell[1];
+      if (col < 0 || col >= COLS || row < 0 || row > rows) continue;
+      var key = col + ',' + row;
+      if (seen[key]) continue;
+      if (row < rows && def.rows[row][col] === '#') continue;
+      seen[key] = true;
+      stack.push([col + 1, row], [col - 1, row], [col, row + 1], [col, row - 1]);
+    }
+    return parseLevel(def).filter(function (b) { return b.type !== 'steel' && !seen[b.col + ',' + b.row]; });
+  }
+
+  /** Drop empty rows at the bottom (empty rows at the top are kept: they set how high the bricks sit). */
+  function trimLevel(def) {
+    var rows = def.rows.slice();
+    while (rows.length && /^\.+$/.test(rows[rows.length - 1])) rows.pop();
+    return { name: def.name, rows: rows };
+  }
+
+  /** Check a level before it is played or saved. */
+  function validateLevel(def) {
+    var errors = [], warnings = [];
+    if (!def || !def.rows || !def.rows.length) errors.push('The level has no rows.');
+    else {
+      if (def.rows.length > MAX_ROWS) errors.push('A level can have at most ' + MAX_ROWS + ' rows.');
+      for (var i = 0; i < def.rows.length; i++) {
+        if (!ROW_PATTERN.test(def.rows[i])) { errors.push('Row ' + (i + 1) + ' must be 13 of . 1 2 3 4 5 # * ?'); break; }
+      }
+      if (!errors.length) {
+        if (!parseLevel(def).some(function (b) { return b.type !== 'steel'; })) errors.push('Add at least one brick that can be broken.');
+        var sealed = findSealedBricks(def);
+        if (sealed.length) errors.push(sealed.length + (sealed.length === 1 ? ' brick is' : ' bricks are') + ' walled in by steel, so the level could never be cleared.');
+      }
+    }
+    if (def && (!def.name || !String(def.name).trim())) warnings.push('The level has no name.');
+    return { ok: errors.length === 0, errors: errors, warnings: warnings };
+  }
+
+  /** Level as shareable text: a name line, then one line per row. */
+  function encodeLevel(def) {
+    return 'name: ' + (def.name || 'Untitled') + '\n' + def.rows.join('\n');
+  }
+
+  /**
+   * Read a level back from text. Accepts the encodeLevel format and also a level copied
+   * out of levels.js (quotes, commas and brackets are ignored).
+   */
+  function decodeLevel(text) {
+    var name = 'Untitled';
+    var rows = [];
+    String(text || '').split(/\r?\n/).forEach(function (line) {
+      if (rows.length === 0) {
+        var quoted = line.match(/name\s*:\s*(['"])(.*?)\1/i);   // copied from levels.js
+        var plain = line.match(/^\s*name\s*:\s*(.+)$/i);          // the editor's own text
+        if (quoted) name = quoted[2].trim();
+        else if (plain) name = plain[1].trim();
+      }
+      var cleaned = line.replace(/rows\s*:\s*\[/i, '').replace(/[\s'",\[\]{}]/g, '');
+      if (ROW_PATTERN.test(cleaned)) rows.push(cleaned);
+    });
+    if (!rows.length) return null;
+    return { name: name.slice(0, 40), rows: rows.slice(0, MAX_ROWS) };
+  }
+
+  return {
+    COLS: COLS, MAX_ROWS: MAX_ROWS, LEVELS: LEVELS,
+    levelParams: levelParams, parseLevel: parseLevel,
+    findSealedBricks: findSealedBricks, trimLevel: trimLevel, validateLevel: validateLevel,
+    encodeLevel: encodeLevel, decodeLevel: decodeLevel
+  };
 });

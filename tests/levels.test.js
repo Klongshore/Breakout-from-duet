@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { LEVELS, COLS, MAX_ROWS, levelParams, parseLevel } = require('../src/levels.js');
+const { LEVELS, COLS, MAX_ROWS, levelParams, parseLevel, findSealedBricks } = require('../src/levels.js');
 const E = require('../src/engine.js');
 
 test('there are at least twenty levels', () => {
@@ -18,23 +18,7 @@ for (const [i, level] of LEVELS.entries()) {
   });
 
   test(`level ${i + 1} (${level.name}) has no breakable brick sealed off by steel`, () => {
-    // flood from the open space under the grid; anything breakable can be passed through
-    const rows = level.rows.length;
-    const seen = new Set();
-    const queue = [];
-    for (let c = 0; c < COLS; c++) queue.push([c, rows]);
-    while (queue.length) {
-      const [c, r] = queue.pop();
-      const key = c + ',' + r;
-      if (seen.has(key) || c < 0 || c >= COLS || r < 0 || r > rows) continue;
-      if (r < rows && level.rows[r][c] === '#') continue;
-      seen.add(key);
-      queue.push([c + 1, r], [c - 1, r], [c, r + 1], [c, r - 1]);
-    }
-    for (const cell of parseLevel(level)) {
-      if (cell.type === 'steel') continue;
-      assert.ok(seen.has(cell.col + ',' + cell.row), `brick at ${cell.col},${cell.row} is sealed off`);
-    }
+    assert.deepEqual(findSealedBricks(level), []);
   });
 
   test(`level ${i + 1} (${level.name}) can be cleared by a simple autopilot`, () => {

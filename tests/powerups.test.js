@@ -188,3 +188,101 @@ test('bad capsules turn up more often on later levels', () => {
   };
   assert.ok(count(2.4) > count(1) * 1.5);
 });
+
+test('a ghost ball rises straight through a brick without breaking it', () => {
+  const g = gameWith(['......1......', '.............', '.............', '1............'], { rng: noDrops });
+  E.applyPowerup(g, 'ghost');
+  const b = brickAt(g, 6, 0);
+  const ball = placeBall(g, b.x + b.w / 2, b.y + 60, 0, -400);
+  step(g, 0.15);
+  assert.equal(b.alive, true);
+  assert.ok(ball.y < b.y + b.h, 'ball passed into or above the brick');
+  assert.ok(ball.vy < 0, 'ball kept rising');
+});
+
+test('a ghost ball rises through steel too', () => {
+  const g = gameWith(['......#......', '.............', '1............'], { rng: noDrops });
+  E.applyPowerup(g, 'ghost');
+  const steel = brickAt(g, 6, 0);
+  const ball = placeBall(g, steel.x + steel.w / 2, steel.y + 40, 0, -400);
+  step(g, 0.12);
+  assert.ok(ball.y < steel.y, 'ball got above the steel');
+});
+
+test('a ghost ball falling onto a brick hits it as normal', () => {
+  const g = gameWith(['.............', '.............', '......1......', '1............'], { rng: noDrops });
+  E.applyPowerup(g, 'ghost');
+  const b = brickAt(g, 6, 2);
+  const ball = placeBall(g, b.x + b.w / 2, b.y - 30, 0, 400);
+  step(g, 0.15);
+  assert.equal(b.alive, false);
+  assert.ok(ball.vy < 0, 'ball bounced back up');
+});
+
+test('the portal power-up opens two portals, one on each side, below the bricks', () => {
+  const g = gameWith(OPEN);
+  E.applyPowerup(g, 'portal');
+  assert.equal(g.portals.length, 2);
+  const [a, b] = g.portals;
+  assert.ok(a.x < E.W / 2 && b.x > E.W / 2);
+  const lowest = Math.max(...g.bricks.map(br => br.y + br.h));
+  for (const p of g.portals) assert.ok(p.y > lowest && p.y < E.PADDLE_Y - 80);
+});
+
+test('a ball entering one portal comes out of the other moving the same way', () => {
+  const g = gameWith(OPEN);
+  E.applyPowerup(g, 'portal');
+  const [a, b] = g.portals;
+  const ball = placeBall(g, a.x, a.y + 30, 0, -400);
+  step(g, 0.1);
+  assert.ok(Math.hypot(ball.x - b.x, ball.y - b.y) < 60, 'ball is next to the far portal');
+  assert.ok(ball.vy < 0 && Math.abs(ball.vx) < 1);
+});
+
+test('a ball that just came out of a portal is not sent straight back', () => {
+  const g = gameWith(OPEN);
+  E.applyPowerup(g, 'portal');
+  const [a, b] = g.portals;
+  const ball = placeBall(g, a.x, a.y + 30, 0, -400);
+  step(g, 0.1);
+  ball.vx = -ball.vx; ball.vy = -ball.vy; // aim it back at the exit portal
+  step(g, 0.05);
+  assert.ok(Math.abs(ball.x - b.x) < 60, 'ball stayed on the exit side');
+});
+
+test('portals close when their time runs out', () => {
+  const g = gameWith(OPEN);
+  placeBall(g, 400, 150, 0, -300);
+  E.applyPowerup(g, 'portal');
+  step(g, POWERUPS.portal.duration + 0.5, { pointerX: 400 });
+  assert.equal(g.portals, null);
+});
+
+test('mega ball doubles the ball size and wears off afterwards', () => {
+  const g = gameWith(OPEN);
+  const ball = placeBall(g, 400, 150, 0, -300);
+  E.applyPowerup(g, 'mega');
+  step(g, 1, { pointerX: 400 });
+  assert.equal(ball.r, E.MEGA_R);
+  step(g, POWERUPS.mega.duration + 1, { pointerX: g.balls[0] ? g.balls[0].x : 400 });
+  assert.equal(g.balls[0].r, E.BALL_R);
+});
+
+test('a mega ball knocks two hits off a brick at once', () => {
+  const g = gameWith(['......3......', '.............', '.............', '1............'], { rng: noDrops });
+  E.applyPowerup(g, 'mega');
+  const b = brickAt(g, 6, 0);
+  const ball = placeBall(g, b.x + b.w / 2, b.y + 70, 0, -400);
+  ball.r = E.MEGA_R;
+  step(g, 0.25);
+  assert.equal(b.hp, 1);
+});
+
+test('extra balls from multi-ball keep mega size', () => {
+  const g = gameWith(OPEN);
+  const ball = placeBall(g, 400, 150, 0, -300);
+  E.applyPowerup(g, 'mega');
+  ball.r = E.MEGA_R;
+  E.applyPowerup(g, 'multi');
+  assert.ok(g.balls.every(b => b.r === E.MEGA_R));
+});

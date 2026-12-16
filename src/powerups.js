@@ -17,6 +17,9 @@
     catch:  { label: 'C', name: 'Catch',         color: '#f9c74f', duration: 20, good: true,  weight: 9,  about: 'Ball sticks to the paddle; aim, then launch.' },
     fire:   { label: 'F', name: 'Fireball',      color: '#ff8c42', duration: 10, good: true,  weight: 6,  about: 'Ball burns straight through bricks.' },
     net:    { label: 'N', name: 'Safety Net',    color: '#90e0ef', duration: null, good: true, weight: 7, about: 'A barrier saves one dropped ball.' },
+    ghost:  { label: 'G', name: 'Ghost Ball',    color: '#e0e1ff', duration: 12, good: true,  weight: 7,  about: 'Ball drifts up through bricks and steel, and only hits them on the way down.' },
+    portal: { label: 'P', name: 'Portals',       color: '#b388ff', duration: 15, good: true,  weight: 6,  about: 'Two linked portals open; a ball that enters one comes out the other.' },
+    mega:   { label: 'B', name: 'Mega Ball',     color: '#ffd166', duration: 12, good: true,  weight: 6,  about: 'Ball doubles in size and hits twice as hard.' },
     life:   { label: '+', name: 'Extra Life',    color: '#ffffff', duration: 0,  good: true,  weight: 3,  about: 'One more life.' },
     shrink: { label: '-', name: 'Shrink',        color: '#8d99ae', duration: 15, good: false, weight: 5,  about: 'Paddle shrinks. Watch out!' },
     fast:   { label: '!', name: 'Speed Up',      color: '#ef233c', duration: 12, good: false, weight: 5,  about: 'Balls speed up. Watch out!' }

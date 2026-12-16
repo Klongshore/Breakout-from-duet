@@ -28,6 +28,8 @@ Or open `index.html` straight from a copy of this repo (double-click it). Everyt
 
 Broken bricks sometimes drop a capsule. Catch it with the paddle.
 
+Drops are random, not a fixed share of bricks. Every brick that breaks (including ones broken by a bomb, a fireball or a laser) has its own chance to drop a capsule: 24% on level 1, falling by half a point each level to a floor of 12%. No more than 4 capsules fall at once. On later levels the bad capsules come up more often.
+
 | Capsule | Power-up | Effect |
 | --- | --- | --- |
 | W | Wide Paddle | Paddle grows by half for 20 seconds. |
@@ -36,6 +38,9 @@ Broken bricks sometimes drop a capsule. Catch it with the paddle.
 | L | Laser Cannons | Space or click fires twin lasers for 15 seconds. |
 | C | Catch | The ball sticks to the paddle so you can aim, then launch (20 seconds). |
 | F | Fireball | The ball burns straight through bricks for 10 seconds (it still bounces off steel). |
+| G | Ghost Ball | For 12 seconds the ball passes through bricks on the way up and only hits them on the way down. |
+| P | Portals | Opens a blue and an orange portal for 15 seconds. A ball that enters one comes out of the other, keeping its direction. |
+| B | Mega Ball | For 12 seconds the ball doubles in size and every hit does double damage. |
 | N | Safety Net | A barrier along the floor saves one dropped ball. |
 | + | Extra Life | One more life (up to 9). |
 | - | Shrink | Bad one: the paddle shrinks for 15 seconds. |
@@ -47,6 +52,19 @@ Active power-ups show at the top of the screen with a bar for the time left. Los
 
 24 levels, from *Warm Up* to *Final Shatter*. Each level makes the ball a little faster. From level 9 the paddle starts to narrow, capsules drop less often, and bad capsules turn up more.
 
+## Level editor
+
+Press **Level editor** on the title screen.
+
+- Pick a brick from the palette and click or drag on the grid to paint. Right-click, or click a cell that already has that brick, to erase. Keys 1 to 5, S (steel), B (bomb), H (hidden) and E (eraser) pick tools.
+- **Undo** (or Ctrl+Z), **Mirror** (copies the left half onto the right), and **Clear** help with layouts.
+- **Open** loads one of your saved levels, or a copy of a built-in level to start from.
+- **Test play** plays the level straight away, and you can go back to the editor when you finish or from the pause screen.
+- **Save** keeps the level in this browser. Saved levels show on the title screen under *My levels*, one at a time or all in a row.
+- **Share as text** gives a short text version you can copy and send to someone, and they can paste it back in with **Load from text**.
+
+A level needs at least one breakable brick, and every breakable brick has to be reachable from below (steel can't seal it in).
+
 ## Code
 
 | File | What's in it |
@@ -56,6 +74,7 @@ Active power-ups show at the top of the screen with a bar for the time left. Los
 | `src/engine.js` | Game rules and physics. No browser code, so it runs in Node for tests. |
 | `src/render.js` | Drawing, particles and screen shake. |
 | `src/audio.js` | Sound effects made on the fly with the Web Audio API. |
+| `src/editor.js` | The level editor. |
 | `src/main.js` | Input, the game loop, menus and saved progress. |
 
 ## Tests
@@ -66,4 +85,4 @@ Tests use Node's built-in test runner (Node 18 or newer):
 npm test
 ```
 
-They cover the physics, every power-up, the level rules, and an autopilot that plays every level to prove each one can be cleared.
+They cover the physics, every power-up, the level rules, the editor's level checks and text format, and an autopilot that plays every level to prove each one can be cleared.

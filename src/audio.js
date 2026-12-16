@@ -57,6 +57,7 @@
       case 'explode': noise(0.35, 0.5); tone(120, 0.3, 'sawtooth', 0.2, 40); break;
       case 'laser': tone(1600, 0.07, 'sawtooth', 0.08, 700); break;
       case 'launch': tone(440, 0.08, 'triangle', 0.25, 660); break;
+      case 'portal': tone(300, 0.18, 'sine', 0.25, 1200); break;
       case 'netUsed': tone(500, 0.15, 'sine', 0.3, 250); break;
       case 'powerup':
         if (e.good) { tone(660, 0.08, 'sine', 0.3); tone(880, 0.08, 'sine', 0.3, null, 0.08); tone(1320, 0.14, 'sine', 0.3, null, 0.16); }
