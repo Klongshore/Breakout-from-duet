@@ -345,7 +345,7 @@
     var lines = null;
     if (state.mode === 'serve' && !ui.overlay) {
       lines = [{ t: 'Level ' + (state.levelIndex + 1) + ': ' + state.levels[state.levelIndex].name, s: 30 },
-               { t: ui.touch ? 'Tap to launch' : 'Click or press Space to launch', s: 16 }];
+               { t: ui.touch ? 'Tap Launch to serve' : 'Press Launch or Space to serve', s: 16 }];
     } else if (state.mode === 'cleared') {
       lines = [{ t: 'Level ' + (state.levelIndex + 1) + ' cleared!', s: 34 }];
     }
