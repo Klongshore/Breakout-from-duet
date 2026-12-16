@@ -21,7 +21,7 @@
   var game = null;
   var run = null;                 // { levels, start, custom, fromEditor }
   var screen = 'title';           // title | playing | paused | ended | editor
-  var input = { pointerX: null, left: false, right: false, launch: false, fire: false };
+  var input = { pointerX: null, left: false, right: false, launch: false, fire: false }; // pointerX stays null: the paddle moves only by arrows
   var touch = false;
   var ui = { best: save.best, muted: save.muted, overlay: true, touch: false };
 
@@ -56,6 +56,8 @@
   function show(id) {
     ['title', 'paused', 'ended', 'editor'].forEach(function (o) { $(o).classList.toggle('hidden', o !== id); });
     ui.overlay = !!id;
+    $('controls').classList.toggle('off', !(screen === 'playing' || screen === 'paused'));
+    if (screen !== 'playing') releaseControls();
     $('pauseBtn').classList.toggle('hidden', screen !== 'playing');
     var fromEditor = !!(run && run.fromEditor);
     $('backToEditor').classList.toggle('hidden', !fromEditor);
@@ -136,31 +138,58 @@
   $('pauseBtn').addEventListener('click', function (e) { e.stopPropagation(); pause(); });
 
   // ---- Input ----
-  function toLogicalX(clientX) {
-    var r = canvas.getBoundingClientRect();
-    return (clientX - r.left) * (S.W / r.width);
-  }
-
-  canvas.addEventListener('pointermove', function (e) {
-    if (e.pointerType === 'touch') touch = true;
-    input.pointerX = toLogicalX(e.clientX);
-  });
+  // The paddle moves only with the arrow buttons under the playing field (or the arrow keys).
+  // A click or tap on the playing field launches the ball or fires lasers; it never moves the paddle.
   canvas.addEventListener('pointerdown', function (e) {
     if (e.pointerType === 'touch') { touch = true; ui.touch = true; }
     Audio.unlock();
-    input.pointerX = toLogicalX(e.clientX);
     if (screen === 'playing') { input.launch = true; input.fire = true; }
   });
   root.addEventListener('pointerup', function () { input.fire = false; });
 
+  /** Make a button act while it is held down, by mouse, touch or pen. */
+  function holdButton(btn, onDown, onUp) {
+    var pointers = {};
+    function up(e) {
+      if (!pointers[e.pointerId]) return;
+      delete pointers[e.pointerId];
+      if (!Object.keys(pointers).length) { btn.classList.remove('held'); onUp(); }
+    }
+    btn.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      Audio.unlock();
+      if (e.pointerType === 'touch') ui.touch = true;
+      pointers[e.pointerId] = true;
+      try { btn.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ }
+      btn.classList.add('held');
+      onDown();
+    });
+    btn.addEventListener('pointerup', up);
+    btn.addEventListener('pointercancel', up);
+    btn.addEventListener('lostpointercapture', up);
+    btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    btn.addEventListener('click', function (e) { e.preventDefault(); });
+    return function release() { pointers = {}; btn.classList.remove('held'); };
+  }
+  var held = { left: false, right: false };
+  var releaseLeft = holdButton($('moveLeft'), function () { held.left = true; input.left = true; }, function () { held.left = false; input.left = keyHeld.left; });
+  var releaseRight = holdButton($('moveRight'), function () { held.right = true; input.right = true; }, function () { held.right = false; input.right = keyHeld.right; });
+  var releaseLaunch = holdButton($('launchBtn'), function () { if (screen === 'playing') { input.launch = true; input.fire = true; } }, function () { input.fire = false; });
+  function releaseControls() {
+    releaseLeft(); releaseRight(); releaseLaunch();
+    held.left = held.right = keyHeld.left = keyHeld.right = false;
+    input.left = input.right = input.fire = false;
+  }
+
   var KEYS_LEFT = ['ArrowLeft', 'a', 'A'], KEYS_RIGHT = ['ArrowRight', 'd', 'D'];
+  var keyHeld = { left: false, right: false };
   root.addEventListener('keydown', function (e) {
     var k = e.key;
     if (screen === 'editor') return;
     var tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-    if (KEYS_LEFT.indexOf(k) >= 0) { input.left = true; input.pointerX = null; e.preventDefault(); }
-    else if (KEYS_RIGHT.indexOf(k) >= 0) { input.right = true; input.pointerX = null; e.preventDefault(); }
+    if (KEYS_LEFT.indexOf(k) >= 0) { keyHeld.left = input.left = true; e.preventDefault(); }
+    else if (KEYS_RIGHT.indexOf(k) >= 0) { keyHeld.right = input.right = true; e.preventDefault(); }
     else if (k === ' ' || k === 'Spacebar') {
       if (screen === 'playing') { e.preventDefault(); if (!e.repeat) input.launch = true; input.fire = true; }
       else if (screen === 'title' && doc.activeElement === doc.body) { e.preventDefault(); $('play').click(); }
@@ -174,12 +203,12 @@
   });
   root.addEventListener('keyup', function (e) {
     var k = e.key;
-    if (KEYS_LEFT.indexOf(k) >= 0) input.left = false;
-    else if (KEYS_RIGHT.indexOf(k) >= 0) input.right = false;
+    if (KEYS_LEFT.indexOf(k) >= 0) { keyHeld.left = false; input.left = held.left; }
+    else if (KEYS_RIGHT.indexOf(k) >= 0) { keyHeld.right = false; input.right = held.right; }
     else if (k === ' ' || k === 'Spacebar') input.fire = false;
   });
   doc.addEventListener('visibilitychange', function () { if (doc.hidden) pause(); });
-  root.addEventListener('blur', function () { pause(); input.left = input.right = input.fire = false; });
+  root.addEventListener('blur', function () { pause(); releaseControls(); });
   root.addEventListener('resize', function () { renderer.resize(); });
 
   // ---- Loop ----

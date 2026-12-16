@@ -219,7 +219,7 @@
     var i = Math.max(0, index);
     return {
       ballSpeed: 330 + i * 12,                       // pixels per second at the start of a rally
-      paddleWidth: Math.max(80, 104 - Math.max(0, i - 7) * 2),
+      paddleWidth: Math.max(60, 76 - Math.max(0, i - 7) * 1.5), // starts small; Wide Paddle grows it for a while
       dropChance: Math.max(0.12, 0.24 - i * 0.005),  // chance a broken brick drops a capsule
       badLuck: 1 + i * 0.06                          // how much more often bad capsules show up
     };

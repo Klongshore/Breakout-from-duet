@@ -8,19 +8,20 @@ html, body {
   touch-action: none;
   user-select: none;
 }
+body {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
 #stage {
   position: relative;
-  width: min(100vw, calc(100vh * 4 / 3));
+  width: min(100vw, calc((100vh - var(--controls-h)) * 4 / 3));
   aspect-ratio: 4 / 3;
-  margin: 0 auto;
-  top: 50%;
-  transform: translateY(-50%);
+  flex: none;
 }
+:root { --controls-h: 84px; }
 canvas {
   display: block; width: 100%; height: 100%;
   border-radius: 10px;
   box-shadow: 0 0 40px rgba(76, 201, 240, 0.15), 0 0 0 1px rgba(120, 160, 255, 0.25);
-  cursor: none;
 }
 .overlay {
   position: absolute; inset: 0;
@@ -110,3 +111,19 @@ summary { cursor: pointer; font-weight: 600; }
 button:disabled { opacity: 0.45; cursor: default; }
 input, textarea { user-select: text; }
 .overlay { touch-action: pan-y; }
+
+/* ---- Paddle controls under the playing field ---- */
+.controls {
+  display: flex; align-items: center; justify-content: center; gap: 14px;
+  width: min(100vw, calc((100vh - var(--controls-h)) * 4 / 3));
+  height: var(--controls-h); padding: 10px 12px; flex: none;
+}
+.controls.off { visibility: hidden; }
+.controls button { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; }
+.controls .arrow {
+  flex: 1 1 0; max-width: 260px; height: 100%; padding: 0;
+  font-size: 30px; line-height: 1; border-radius: 12px;
+}
+.controls .arrow.held { background: rgba(76, 201, 240, 0.35); border-color: #4cc9f0; }
+.controls .launch { flex: 0 1 140px; height: 100%; padding: 0 12px; border-radius: 12px; }
+.controls .launch.held { background: rgba(247, 37, 133, 0.35); border-color: #f72585; }

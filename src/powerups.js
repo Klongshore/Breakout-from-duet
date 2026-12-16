@@ -10,7 +10,7 @@
   'use strict';
 
   var POWERUPS = {
-    wide:   { label: 'W', name: 'Wide Paddle',   color: '#3ddc97', duration: 20, good: true,  weight: 14, about: 'Paddle grows by half.' },
+    wide:   { label: 'W', name: 'Wide Paddle',   color: '#3ddc97', duration: 20, good: true,  weight: 14, about: 'Paddle grows for 20 seconds, and blinks before it shrinks back.' },
     multi:  { label: 'M', name: 'Multi-Ball',    color: '#4cc9f0', duration: 0,  good: true,  weight: 12, about: 'Every ball splits into three.' },
     slow:   { label: 'S', name: 'Slow Ball',     color: '#a78bfa', duration: 15, good: true,  weight: 12, about: 'Balls slow down by a third.' },
     laser:  { label: 'L', name: 'Laser Cannons', color: '#ff5d8f', duration: 15, good: true,  weight: 9,  about: 'Space or click fires twin lasers.' },
@@ -21,7 +21,7 @@
     portal: { label: 'P', name: 'Portals',       color: '#b388ff', duration: 15, good: true,  weight: 6,  about: 'Two linked portals open; a ball that enters one comes out the other.' },
     mega:   { label: 'B', name: 'Mega Ball',     color: '#ffd166', duration: 12, good: true,  weight: 6,  about: 'Ball doubles in size and hits twice as hard.' },
     life:   { label: '+', name: 'Extra Life',    color: '#ffffff', duration: 0,  good: true,  weight: 3,  about: 'One more life.' },
-    shrink: { label: '-', name: 'Shrink',        color: '#8d99ae', duration: 15, good: false, weight: 5,  about: 'Paddle shrinks. Watch out!' },
+    shrink: { label: '-', name: 'Shrink',        color: '#8d99ae', duration: 15, good: false, weight: 5,  about: 'Paddle shrinks to three quarters. Watch out!' },
     fast:   { label: '!', name: 'Speed Up',      color: '#ef233c', duration: 12, good: false, weight: 5,  about: 'Balls speed up. Watch out!' }
   };
 

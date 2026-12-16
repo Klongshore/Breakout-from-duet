@@ -13,12 +13,12 @@ test('every power-up has a label, colour and description', () => {
   assert.ok(POWERUP_KEYS.length >= 10);
 });
 
-test('catching a wide paddle capsule makes the paddle half as wide again', () => {
+test('catching a wide paddle capsule grows the paddle by the wide size', () => {
   const g = gameWith(OPEN);
   const base = g.paddle.w;
   E.applyPowerup(g, 'wide');
   step(g, 1);
-  assert.ok(Math.abs(g.paddle.w - base * 1.5) < 1);
+  assert.ok(Math.abs(g.paddle.w - base * E.WIDE_GROW) < 1);
 });
 
 test('the wide paddle wears off after its time runs out', () => {

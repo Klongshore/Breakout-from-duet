@@ -26,7 +26,7 @@ for (const [i, level] of LEVELS.entries()) {
     const rng = E.mulberry32(8);
     let aim = 0;
     const dt = 1 / 120;
-    for (let t = 0; t < 2400 && g.mode !== 'cleared' && g.mode !== 'won'; t += dt) {
+    for (let t = 0; t < 6000 && g.mode !== 'cleared' && g.mode !== 'won'; t += dt) {
       const free = g.balls.filter(b => !b.stuck).sort((a, b) => (b.vy > 0) - (a.vy > 0) || b.y - a.y);
       if (rng() < 0.01) aim = (rng() - 0.5) * g.paddle.w * 0.8;
       E.update(g, dt, { pointerX: free[0] ? free[0].x + aim : g.paddle.x, launch: g.mode === 'serve' || rng() < 0.02, fire: true });

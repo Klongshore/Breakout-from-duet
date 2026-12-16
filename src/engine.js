@@ -26,7 +26,11 @@
   var MAX_CAPSULES = 4;
   var MAX_BOUNCE = Math.PI / 3;       // 60 degrees either side of straight up
   var MIN_VERTICAL = 0.28;            // keeps balls from skimming sideways forever
-  var KEY_SPEED = 760;                // paddle speed with the keyboard
+  var PADDLE_SPEED = 820;             // paddle speed while an arrow is held
+  var WIDE_GROW = 1.6;                // Wide Paddle size
+  var SHRINK = 0.75;                  // Shrink size
+  var WIDE_WARN = 3;                  // seconds before Wide Paddle ends that the paddle blinks
+  var BLINK_HALF = 0.2;               // seconds the paddle spends dim or bright in each blink
   var CAPSULE_SPEED = 150;
   var LASER_SPEED = 760;
   var LASER_COOLDOWN = 0.28;
@@ -76,7 +80,7 @@
       effects: {},                 // effect name -> seconds left
       net: false,
       portals: null,               // [{x, y}, {x, y}] while the portal power-up runs
-      paddle: { x: W / 2, y: PADDLE_Y, h: PADDLE_H, w: 104, baseW: 104 },
+      paddle: { x: W / 2, y: PADDLE_Y, h: PADDLE_H, w: 76, baseW: 76 },
       rally: 1,
       combo: 0,
       laserCooldown: 0,
@@ -150,9 +154,20 @@
 
   function targetPaddleWidth(state) {
     var w = state.paddle.baseW;
-    if (state.effects.wide) w *= 1.5;
-    if (state.effects.shrink) w *= 0.65;
+    if (state.effects.wide) w *= WIDE_GROW;
+    if (state.effects.shrink) w *= SHRINK;
     return w;
+  }
+
+  /** True in the last few seconds of Wide Paddle, while the paddle blinks to warn it is about to shrink. */
+  function paddleBlinking(state) {
+    var left = state.effects.wide;
+    return typeof left === 'number' && left > 0 && left <= WIDE_WARN;
+  }
+
+  /** While the paddle blinks, whether it is in the dim half of a blink right now. */
+  function paddleDim(state) {
+    return paddleBlinking(state) && Math.floor(state.effects.wide / BLINK_HALF) % 2 === 1;
   }
 
   function targetBallSpeed(state) {
@@ -227,8 +242,8 @@
     var target = targetPaddleWidth(state);
     p.w += (target - p.w) * Math.min(1, dt * 10);
     if (typeof input.pointerX === 'number') p.x = input.pointerX;
-    if (input.left) p.x -= KEY_SPEED * dt;
-    if (input.right) p.x += KEY_SPEED * dt;
+    if (input.left) p.x -= PADDLE_SPEED * dt;
+    if (input.right) p.x += PADDLE_SPEED * dt;
     p.x = clamp(p.x, p.w / 2, W - p.w / 2);
   }
 
@@ -236,7 +251,9 @@
     var names = Object.keys(state.effects);
     for (var i = 0; i < names.length; i++) {
       var name = names[i];
+      var before = state.effects[name];
       state.effects[name] -= dt;
+      if (name === 'wide' && before > WIDE_WARN && state.effects.wide <= WIDE_WARN && state.effects.wide > 0) emit(state, 'wideEnding', { x: state.paddle.x });
       if (state.effects[name] <= 0) {
         delete state.effects[name];
         if (name === 'catch') releaseCaught(state);
@@ -624,7 +641,8 @@
     damageBrick: damageBrick,
     breakableLeft: breakableLeft,
     targetBallSpeed: targetBallSpeed,
-    targetPaddleWidth: targetPaddleWidth,
+    targetPaddleWidth: targetPaddleWidth, paddleBlinking: paddleBlinking, paddleDim: paddleDim,
+    PADDLE_SPEED: PADDLE_SPEED, WIDE_GROW: WIDE_GROW, SHRINK: SHRINK, WIDE_WARN: WIDE_WARN,
     brickColor: brickColor,
     makeBall: makeBall
   };

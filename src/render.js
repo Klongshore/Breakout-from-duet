@@ -33,6 +33,7 @@
       case 'lifeLost': this.shake = Math.max(this.shake, 12); break;
       case 'portal': this.burst(e.fromX, e.fromY, '#4cc9f0', 10, 160); this.burst(e.x, e.y, '#ff8c42', 10, 160); break;
       case 'netUsed': this.burst(e.x, S.NET_Y, '#90e0ef', 16, 200); break;
+      case 'wideEnding': this.floaters.push({ text: 'Wide paddle ending', x: e.x, y: S.PADDLE_Y - 24, t: 1.4, color: '#3ddc97' }); break;
       case 'powerup': this.floaters.push({ text: e.name, x: e.x, y: S.PADDLE_Y - 24, t: 1.4, color: e.good ? '#ffffff' : '#ff6b6b' }); break;
       case 'levelClear': this.floaters.push({ text: '+' + e.bonus + ' clear bonus', x: S.W / 2, y: 360, t: 2, color: '#f9c74f' }); break;
     }
@@ -225,8 +226,11 @@
 
   Renderer.prototype.drawPaddle = function (ctx, state) {
     var p = state.paddle, x = p.x - p.w / 2, y = p.y;
-    var glow = state.effects.catch ? '#f9c74f' : state.effects.laser ? '#ff5d8f' : state.effects.shrink ? '#8d99ae' : '#4cc9f0';
-    ctx.shadowColor = glow; ctx.shadowBlur = 16;
+    var glow = state.effects.catch ? '#f9c74f' : state.effects.laser ? '#ff5d8f' : state.effects.shrink ? '#8d99ae' : state.effects.wide ? '#3ddc97' : '#4cc9f0';
+    var dim = S.paddleDim(state);   // Wide Paddle about to end: blink
+    ctx.save();
+    if (dim) ctx.globalAlpha = 0.3;
+    ctx.shadowColor = glow; ctx.shadowBlur = dim ? 0 : 16;
     var g = ctx.createLinearGradient(0, y, 0, y + p.h);
     g.addColorStop(0, '#f1f5ff'); g.addColorStop(0.5, '#9fb7d9'); g.addColorStop(1, '#3a4a66');
     ctx.fillStyle = g;
@@ -239,6 +243,7 @@
       ctx.fillStyle = '#ff5d8f';
       ctx.fillRect(x + 5, y - 6, 6, 7); ctx.fillRect(x + p.w - 11, y - 6, 6, 7);
     }
+    ctx.restore();
   };
 
   Renderer.prototype.drawBalls = function (ctx, state) {

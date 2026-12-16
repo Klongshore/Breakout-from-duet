@@ -8,8 +8,9 @@ Or open `index.html` straight from a copy of this repo (double-click it). Everyt
 
 ## How to play
 
-- **Move:** mouse, touch drag, or the arrow keys (or A and D).
-- **Launch the ball / fire lasers:** click, tap, or Space.
+- **Move:** hold the ◀ and ▶ buttons under the playing field, or the arrow keys (or A and D). The mouse and touch don't move the paddle directly.
+- **Launch the ball / fire lasers:** the Launch button between the arrows, a click or tap on the playing field, or Space.
+- **The paddle starts small.** Catch a W capsule to widen it for 20 seconds. It blinks for its last 3 seconds before it shrinks back.
 - **Pause:** P or Esc. **Sound on/off:** M.
 - Hit the ball near the ends of the paddle for a sharper angle.
 - Break several bricks in a row without touching the paddle for a combo bonus.
@@ -32,7 +33,7 @@ Drops are random, not a fixed share of bricks. Every brick that breaks (includin
 
 | Capsule | Power-up | Effect |
 | --- | --- | --- |
-| W | Wide Paddle | Paddle grows by half for 20 seconds. |
+| W | Wide Paddle | The paddle grows to 1.6 times its size for 20 seconds, and blinks for the last 3 seconds before it shrinks back. |
 | M | Multi-Ball | Every ball splits into three (up to 12 balls). |
 | S | Slow Ball | Balls slow down by a third for 15 seconds. |
 | L | Laser Cannons | Space or click fires twin lasers for 15 seconds. |
@@ -43,14 +44,14 @@ Drops are random, not a fixed share of bricks. Every brick that breaks (includin
 | B | Mega Ball | For 12 seconds the ball doubles in size and every hit does double damage. |
 | N | Safety Net | A barrier along the floor saves one dropped ball. |
 | + | Extra Life | One more life (up to 9). |
-| - | Shrink | Bad one: the paddle shrinks for 15 seconds. |
+| - | Shrink | Bad one: the paddle shrinks to three quarters of its size for 15 seconds. |
 | ! | Speed Up | Bad one: balls speed up for 12 seconds. |
 
 Active power-ups show at the top of the screen with a bar for the time left. Losing a ball clears them.
 
 ## Levels
 
-24 levels, from *Warm Up* to *Final Shatter*. Each level makes the ball a little faster. From level 9 the paddle starts to narrow, capsules drop less often, and bad capsules turn up more.
+24 levels, from *Warm Up* to *Final Shatter*. Each level makes the ball a little faster. The paddle starts at 76 pixels wide on an 800-pixel field. From level 9 it narrows a little each level (never below 60), capsules drop less often, and bad capsules turn up more.
 
 ## Level editor
 
@@ -85,4 +86,4 @@ Tests use Node's built-in test runner (Node 18 or newer):
 npm test
 ```
 
-They cover the physics, every power-up, the level rules, the editor's level checks and text format, and an autopilot that plays every level to prove each one can be cleared.
+They cover the physics, every power-up, the level rules, the editor's level checks and text format, and two autopilots that play every level to prove each one can be cleared: one that aims anywhere, and one that steers only with the left and right arrows.

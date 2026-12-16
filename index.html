@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Shatterline: a brick-breaking game</title>
-  <meta name="claude:search" content="Shatterline is an original paddle-and-ball brick-breaking arcade game. Move the paddle with the mouse, touch or arrow keys to bounce a glowing ball into neon bricks across 24 levels that get harder. Falling capsules give power-ups such as a wider paddle, multi-ball, slow ball, lasers, portals, ghost ball and mega ball, and a built-in level editor lets players design, save and play their own levels. A classic block-breaker in the same genre as other paddle-and-ball games.">
+  <meta name="claude:search" content="Shatterline is an original paddle-and-ball brick-breaking arcade game. Move the paddle with arrow buttons under the playing field or the arrow keys to bounce a glowing ball into neon bricks across 24 levels that get harder. Falling capsules give power-ups such as a wider paddle, multi-ball, slow ball, lasers, portals, ghost ball and mega ball, and a built-in level editor lets players design, save and play their own levels. A classic block-breaker in the same genre as other paddle-and-ball games.">
   <meta name="description" content="Shatterline: an original paddle-and-ball brick-breaking game with 24 levels, 13 power-ups and a level editor.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='5' width='12' height='6' rx='2' fill='%234cc9f0'/%3E%3Crect x='17' y='5' width='12' height='6' rx='2' fill='%23f72585'/%3E%3Ccircle cx='16' cy='19' r='3' fill='white'/%3E%3Crect x='8' y='25' width='16' height='4' rx='2' fill='%239fb7d9'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
@@ -26,11 +26,12 @@
       <details>
         <summary>How to play</summary>
         <ul class="help">
-          <li><b>Move:</b> mouse, touch drag, or the arrow keys / A and D.</li>
-          <li><b>Launch / fire lasers:</b> click, tap, or Space.</li>
+          <li><b>Move:</b> hold the arrow buttons under the playing field, or the arrow keys / A and D.</li>
+          <li><b>Launch / fire lasers:</b> the Launch button, a click or tap on the playing field, or Space.</li>
           <li><b>Pause:</b> P or Esc. <b>Sound on/off:</b> M.</li>
           <li>Numbers on bricks show hits left. Steel can't be broken. Bombs blow up their neighbours. Some bricks are hidden until hit.</li>
           <li>Hit the ball with the edge of the paddle for a sharper angle.</li>
+          <li>The paddle starts small. Catch a W capsule to widen it for 20 seconds; it blinks just before it shrinks back.</li>
         </ul>
         <div id="legend" class="legend"></div>
       </details>
@@ -84,6 +85,12 @@
 
     <button id="pauseBtn" class="corner hidden" aria-label="Pause">II</button>
   </main>
+
+  <div id="controls" class="controls off" aria-label="Paddle controls">
+    <button id="moveLeft" class="arrow" aria-label="Move paddle left">&#9664;</button>
+    <button id="launchBtn" class="launch" aria-label="Launch ball or fire lasers">Launch</button>
+    <button id="moveRight" class="arrow" aria-label="Move paddle right">&#9654;</button>
+  </div>
 
   <script src="src/levels.js"></script>
   <script src="src/powerups.js"></script>
