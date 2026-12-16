@@ -1,0 +1,178 @@
+/* Shatterline front end: input, game loop, menus and saved progress. */
+(function (root) {
+  'use strict';
+  var S = root.Shatterline, Audio = root.ShatterlineAudio;
+  var doc = root.document;
+
+  var canvas = doc.getElementById('game');
+  var renderer = new root.ShatterlineRenderer(canvas);
+  var $ = function (id) { return doc.getElementById(id); };
+
+  var STORE = 'shatterline.v1';
+  var save = load();
+  function load() {
+    try { return Object.assign({ best: 0, unlocked: 1, muted: false }, JSON.parse(root.localStorage.getItem(STORE) || '{}')); }
+    catch (e) { return { best: 0, unlocked: 1, muted: false }; }
+  }
+  function store() { try { root.localStorage.setItem(STORE, JSON.stringify(save)); } catch (e) { /* private mode */ } }
+  Audio.setMuted(save.muted);
+
+  var game = null;
+  var screen = 'title';           // title | playing | paused | ended
+  var input = { pointerX: null, left: false, right: false, launch: false, fire: false };
+  var touch = false;
+  var ui = { best: save.best, muted: save.muted, overlay: true, touch: false };
+
+  // ---- Menus ----
+  function fillLevelSelect() {
+    var sel = $('startLevel');
+    sel.innerHTML = '';
+    for (var i = 0; i < Math.min(save.unlocked, S.LEVELS.length); i++) {
+      var o = doc.createElement('option');
+      o.value = i; o.textContent = (i + 1) + '. ' + S.LEVELS[i].name;
+      sel.appendChild(o);
+    }
+    sel.value = String(Math.min(save.unlocked, S.LEVELS.length) - 1);
+    $('bestLine').textContent = save.best ? 'Best score: ' + save.best + ' · Levels unlocked: ' + Math.min(save.unlocked, S.LEVELS.length) + ' of ' + S.LEVELS.length : '';
+  }
+
+  function fillLegend() {
+    var html = '';
+    S.POWERUP_KEYS.forEach(function (k) {
+      var p = S.POWERUPS[k];
+      html += '<div><span class="pill' + (p.good ? '' : ' bad') + '" style="background:' + p.color + '">' + p.label + '</span><span><b>' + p.name + '.</b> ' + p.about + '</span></div>';
+    });
+    $('legend').innerHTML = html;
+  }
+
+  function show(id) {
+    ['title', 'paused', 'ended'].forEach(function (o) { $(o).classList.toggle('hidden', o !== id); });
+    ui.overlay = !!id;
+    $('pauseBtn').classList.toggle('hidden', screen !== 'playing');
+  }
+
+  function startGame(level) {
+    Audio.unlock();
+    game = S.createGame({ startLevel: level || 0 });
+    screen = 'playing';
+    show(null);
+    input.launch = false;
+  }
+
+  function pause() {
+    if (screen !== 'playing') return;
+    screen = 'paused'; show('paused');
+  }
+  function resume() {
+    if (screen !== 'paused') return;
+    screen = 'playing'; show(null);
+    input.launch = false;
+  }
+  function toTitle() {
+    screen = 'title'; game = game || null; fillLevelSelect(); show('title');
+  }
+  function endGame(won) {
+    screen = 'ended';
+    if (game.score > save.best) { save.best = game.score; ui.best = save.best; }
+    store();
+    $('endTitle').textContent = won ? 'You shattered them all!' : 'Game over';
+    $('endText').textContent = (won ? 'All ' + game.levels.length + ' levels cleared. ' : 'You reached level ' + (game.levelIndex + 1) + '. ') +
+      'Score: ' + game.score + (game.score >= save.best ? ' (new best!)' : ' · Best: ' + save.best);
+    show('ended');
+  }
+
+  $('play').addEventListener('click', function () { startGame(parseInt($('startLevel').value, 10) || 0); });
+  $('resume').addEventListener('click', resume);
+  $('restartLevel').addEventListener('click', function () {
+    startGame(game.levelIndex);
+  });
+  $('quit').addEventListener('click', toTitle);
+  $('again').addEventListener('click', function () { startGame(0); });
+  $('toTitle').addEventListener('click', toTitle);
+  $('pauseBtn').addEventListener('click', function (e) { e.stopPropagation(); pause(); });
+
+  // ---- Input ----
+  function toLogicalX(clientX) {
+    var r = canvas.getBoundingClientRect();
+    return (clientX - r.left) * (S.W / r.width);
+  }
+
+  canvas.addEventListener('pointermove', function (e) {
+    if (e.pointerType === 'touch') touch = true;
+    input.pointerX = toLogicalX(e.clientX);
+  });
+  canvas.addEventListener('pointerdown', function (e) {
+    if (e.pointerType === 'touch') { touch = true; ui.touch = true; }
+    Audio.unlock();
+    input.pointerX = toLogicalX(e.clientX);
+    if (screen === 'playing') { input.launch = true; input.fire = true; }
+  });
+  root.addEventListener('pointerup', function () { input.fire = false; });
+
+  var KEYS_LEFT = ['ArrowLeft', 'a', 'A'], KEYS_RIGHT = ['ArrowRight', 'd', 'D'];
+  root.addEventListener('keydown', function (e) {
+    var k = e.key;
+    if (KEYS_LEFT.indexOf(k) >= 0) { input.left = true; input.pointerX = null; e.preventDefault(); }
+    else if (KEYS_RIGHT.indexOf(k) >= 0) { input.right = true; input.pointerX = null; e.preventDefault(); }
+    else if (k === ' ' || k === 'Spacebar') {
+      if (screen === 'playing') { e.preventDefault(); if (!e.repeat) input.launch = true; input.fire = true; }
+      else if (screen === 'title' && doc.activeElement === doc.body) { e.preventDefault(); $('play').click(); }
+    } else if (k === 'p' || k === 'P' || k === 'Escape') {
+      if (screen === 'playing') pause(); else if (screen === 'paused') resume();
+    } else if (k === 'm' || k === 'M') {
+      save.muted = Audio.toggleMute(); ui.muted = save.muted; store();
+    } else if (k === 'Enter' && screen === 'title' && doc.activeElement === doc.body) {
+      $('play').click();
+    }
+  });
+  root.addEventListener('keyup', function (e) {
+    var k = e.key;
+    if (KEYS_LEFT.indexOf(k) >= 0) input.left = false;
+    else if (KEYS_RIGHT.indexOf(k) >= 0) input.right = false;
+    else if (k === ' ' || k === 'Spacebar') input.fire = false;
+  });
+  doc.addEventListener('visibilitychange', function () { if (doc.hidden) pause(); });
+  root.addEventListener('blur', function () { pause(); input.left = input.right = input.fire = false; });
+  root.addEventListener('resize', function () { renderer.resize(); });
+
+  // ---- Loop ----
+  var STEP = 1 / 120;
+  var acc = 0, last = performance.now();
+
+  function frame(now) {
+    var dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    if (screen === 'playing' && game) {
+      acc += dt;
+      while (acc >= STEP) {
+        S.update(game, STEP, input);
+        input.launch = false;
+        var events = S.drainEvents(game);
+        for (var i = 0; i < events.length; i++) {
+          var ev = events[i];
+          renderer.handle(ev);
+          Audio.play(ev);
+          if (ev.type === 'levelStart' && ev.level > save.unlocked) { save.unlocked = ev.level; store(); }
+          if (ev.type === 'won') { save.unlocked = game.levels.length; }
+        }
+        acc -= STEP;
+      }
+      if (game.score > ui.best) ui.best = game.score;
+      if (game.mode === 'over' || game.mode === 'won') endGame(game.mode === 'won');
+    } else {
+      acc = 0;
+    }
+    renderer.step(dt);
+    renderer.draw(game || demoState, ui);
+    root.requestAnimationFrame(frame);
+  }
+
+  // a level drawn behind the title screen
+  var demoState = S.createGame({ seed: 3, startLevel: 0 });
+
+  fillLegend();
+  fillLevelSelect();
+  show('title');
+  root.ShatterlineDebug = { get game() { return game; }, start: startGame, get screen() { return screen; } };
+  root.requestAnimationFrame(frame);
+})(typeof globalThis !== 'undefined' ? globalThis : this);

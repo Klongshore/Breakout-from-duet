@@ -1,0 +1,9 @@
+{
+  "name": "shatterline",
+  "version": "1.0.0",
+  "description": "Shatterline: an original browser brick-breaking game with 24 levels and power-ups.",
+  "private": true,
+  "scripts": {
+    "test": "node --test"
+  }
+}
