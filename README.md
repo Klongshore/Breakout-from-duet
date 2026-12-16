@@ -2,7 +2,7 @@
 
 An original paddle-and-ball brick-breaking game that runs in any modern browser. No install, no build step.
 
-**Play it:** https://klongshore.github.io/breakout-from-duet/
+**Play it:** https://klongshore.github.io/Breakout-from-duet/
 
 Or open `index.html` straight from a copy of this repo (double-click it). Everything is plain HTML, CSS and JavaScript, so it also works offline.
 
