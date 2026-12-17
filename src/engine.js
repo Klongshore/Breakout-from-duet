@@ -26,9 +26,9 @@
   var MAX_CAPSULES = 4;
   var MAX_BOUNCE = Math.PI / 3;       // 60 degrees either side of straight up
   var MIN_VERTICAL = 0.28;            // keeps balls from skimming sideways forever
-  var PADDLE_SPEED = 640;             // top paddle speed while an arrow is held (pixels per second)
-  var PADDLE_ACCEL = 3800;            // how fast it picks up speed: top speed in about a sixth of a second
-  var PADDLE_BRAKE = 7600;            // how fast it slows when the arrow is let go: stops in about a twelfth of a second
+  var PADDLE_SPEED = 820;             // paddle speed while it moves (pixels per second), the same from the first moment
+  var PADDLE_STEP = 24;               // one arrow click moves the paddle this far
+  var HOLD_DELAY = 0.25;              // seconds an arrow is held before the paddle keeps going on its own
   var WIDE_GROW = 1.6;                // Wide Paddle size
   var SHRINK = 0.75;                  // Shrink size
   var WIDE_WARN = 3;                  // seconds before Wide Paddle ends that the paddle blinks
@@ -82,7 +82,7 @@
       effects: {},                 // effect name -> seconds left
       net: false,
       portals: null,               // [{x, y}, {x, y}] while the portal power-up runs
-      paddle: { x: W / 2, y: PADDLE_Y, h: PADDLE_H, w: 76, baseW: 76, vx: 0, prevX: W / 2 },
+      paddle: { x: W / 2, y: PADDLE_Y, h: PADDLE_H, w: 76, baseW: 76, vx: 0, prevX: W / 2, goal: W / 2, holdDir: 0, holdTime: 0 },
       rally: 1,
       combo: 0,
       laserCooldown: 0,
@@ -122,6 +122,9 @@
     state.paddle.x = W / 2;
     state.paddle.prevX = W / 2;
     state.paddle.vx = 0;
+    state.paddle.goal = W / 2;
+    state.paddle.holdDir = 0;
+    state.paddle.holdTime = 0;
     state.bannerTimer = 2.5;
     resetServe(state);
     emit(state, 'levelStart', { level: index + 1, name: state.levels[index].name });
@@ -248,23 +251,43 @@
     var p = state.paddle;
     var target = targetPaddleWidth(state);
     p.w += (target - p.w) * Math.min(1, dt * 10);
+    var lo = p.w / 2, hi = W - p.w / 2;
     if (typeof input.pointerX === 'number') {
       // used by the test autopilot only; players move the paddle with the arrows
-      p.x = input.pointerX;
+      p.x = p.goal = input.pointerX;
       p.vx = 0;
     } else {
-      // arrows: speed up smoothly while held, glide to a quick stop when let go
+      // arrows: each click moves the paddle one step; holding past HOLD_DELAY keeps it going until let go
       var dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-      var want = dir * PADDLE_SPEED;
-      var rate = (dir !== 0 && (p.vx === 0 || (p.vx > 0) === (dir > 0))) ? PADDLE_ACCEL : PADDLE_BRAKE;
-      var change = rate * dt;
-      if (Math.abs(want - p.vx) <= change) p.vx = want;
-      else p.vx += want > p.vx ? change : -change;
-      p.x += p.vx * dt;
+      var nudge = input.nudge || 0;
+      input.nudge = 0;
+      if (dir !== p.holdDir && p.holdDir !== 0 && p.holdTime >= HOLD_DELAY) p.goal = p.x; // let go after a long hold: stop right here
+      if (nudge === 0 && dir !== 0 && dir !== p.holdDir) nudge = dir; // a press that came without a click count
+      if (nudge !== 0) {
+        var ahead = p.goal - p.x;
+        var base = (ahead !== 0 && (ahead > 0) !== (nudge > 0)) ? p.x : p.goal; // turning around starts from here
+        p.goal = base + nudge * PADDLE_STEP;
+        p.holdTime = 0;
+      }
+      p.holdDir = dir;
+      var reach = PADDLE_SPEED * dt;
+      if (dir !== 0) {
+        p.holdTime += dt;
+        if (p.holdTime >= HOLD_DELAY && (p.goal - p.x) * dir < reach + 1e-6) p.goal += dir * PADDLE_STEP;
+      } else {
+        p.holdTime = 0;
+      }
+      p.goal = Math.max(lo, Math.min(hi, p.goal));
+      var diff = p.goal - p.x;
+      var move = Math.max(-reach, Math.min(reach, diff));
+      p.x += move;
+      if (Math.abs(p.goal - p.x) < 1e-6) p.x = p.goal;
+      p.vx = dt > 0 ? move / dt : 0;
     }
-    var lo = p.w / 2, hi = W - p.w / 2;
     if (p.x <= lo) { p.x = lo; if (p.vx < 0) p.vx = 0; }
     if (p.x >= hi) { p.x = hi; if (p.vx > 0) p.vx = 0; }
+    if (p.goal < lo) p.goal = lo;
+    if (p.goal > hi) p.goal = hi;
   }
 
   function tickEffects(state, dt) {
@@ -662,7 +685,7 @@
     breakableLeft: breakableLeft,
     targetBallSpeed: targetBallSpeed,
     targetPaddleWidth: targetPaddleWidth, paddleBlinking: paddleBlinking, paddleDim: paddleDim,
-    PADDLE_SPEED: PADDLE_SPEED, PADDLE_ACCEL: PADDLE_ACCEL, PADDLE_BRAKE: PADDLE_BRAKE, WIDE_GROW: WIDE_GROW, SHRINK: SHRINK, WIDE_WARN: WIDE_WARN,
+    PADDLE_SPEED: PADDLE_SPEED, PADDLE_STEP: PADDLE_STEP, HOLD_DELAY: HOLD_DELAY, WIDE_GROW: WIDE_GROW, SHRINK: SHRINK, WIDE_WARN: WIDE_WARN,
     brickColor: brickColor,
     makeBall: makeBall
   };

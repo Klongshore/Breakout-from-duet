@@ -8,7 +8,7 @@ Or open `index.html` straight from a copy of this repo (double-click it). Everyt
 
 ## How to play
 
-- **Move:** hold the ◀ and ▶ buttons under the playing field, or the arrow keys (or A and D). The paddle picks up speed smoothly while you hold an arrow, keeps going as long as you hold it, and glides to a quick stop when you let go. The mouse and touch don't move the paddle directly.
+- **Move:** click the ◀ and ▶ buttons under the playing field, or press the arrow keys (or A and D). Each click moves the paddle one step of 24 pixels. Hold an arrow for a quarter of a second and the paddle keeps going at full speed until you let go, then stops right there. The mouse and touch don't move the paddle directly.
 - **Launch the ball / fire lasers:** the Launch button between the arrows, a click or tap on the playing field, or Space.
 - **The paddle starts small.** Catch a W capsule to widen it for 20 seconds. It blinks for its last 3 seconds before it shrinks back.
 - **Pause:** P or Esc. **Sound on/off:** M.
@@ -86,4 +86,4 @@ Tests use Node's built-in test runner (Node 18 or newer):
 npm test
 ```
 
-They cover the physics, every power-up, the level rules, the editor's level checks and text format, and two autopilots that play every level to prove each one can be cleared: one that aims anywhere, and one that steers only with the left and right arrows.
+They cover the physics, every power-up, the level rules, the editor's level checks and text format, and two autopilots that play every level to prove each one can be cleared: one that aims anywhere, and one that steers only with arrow clicks and holds.

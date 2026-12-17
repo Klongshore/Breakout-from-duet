@@ -74,69 +74,91 @@ test('shrink makes the paddle three quarters of its size', () => {
   assert.ok(Math.abs(g.paddle.w - base * 0.75) < 1);
 });
 
-test('holding the right arrow builds up to full paddle speed and keeps going', () => {
+test('one click of an arrow moves the paddle exactly one step', () => {
   const g = gameWith(['1111111111111']);
-  g.paddle.x = g.paddle.w / 2;
-  for (let i = 0; i < 60; i++) E.update(g, 1 / 120, { right: true });
-  assert.equal(g.paddle.vx, E.PADDLE_SPEED);
+  const x0 = g.paddle.x;
+  E.update(g, 1 / 120, { nudge: 1 });           // a click shorter than one frame
+  for (let i = 0; i < 60; i++) E.update(g, 1 / 120, {});
+  assert.equal(g.paddle.x, x0 + E.PADDLE_STEP);
+  assert.equal(g.paddle.vx, 0);
+});
+
+test('a normal tap of the right arrow moves the paddle one step, not more', () => {
+  const g = gameWith(['1111111111111']);
+  const x0 = g.paddle.x;
+  const tapFrames = Math.floor(0.15 * 120);     // a 0.15 second tap
+  for (let i = 0; i < tapFrames; i++) E.update(g, 1 / 120, { right: true, nudge: i === 0 ? 1 : 0 });
+  for (let i = 0; i < 60; i++) E.update(g, 1 / 120, {});
+  assert.equal(g.paddle.x, x0 + E.PADDLE_STEP);
+});
+
+test('three clicks of the left arrow move the paddle three steps', () => {
+  const g = gameWith(['1111111111111']);
+  const x0 = g.paddle.x;
+  for (let c = 0; c < 3; c++) {
+    E.update(g, 1 / 120, { nudge: -1 });
+    for (let i = 0; i < 4; i++) E.update(g, 1 / 120, {});
+  }
+  for (let i = 0; i < 60; i++) E.update(g, 1 / 120, {});
+  assert.equal(g.paddle.x, x0 - 3 * E.PADDLE_STEP);
+});
+
+test('a click moves the paddle at full speed from the first moment, with no slow start', () => {
+  const g = gameWith(['1111111111111']);
+  const x0 = g.paddle.x;
+  E.update(g, 1 / 120, { nudge: 1 });
+  assert.ok(Math.abs(g.paddle.x - x0 - E.PADDLE_SPEED / 120) < 1e-9, `first frame moved ${g.paddle.x - x0}`);
+});
+
+test('the step glides across a few frames instead of jumping', () => {
+  const g = gameWith(['1111111111111']);
+  let last = g.paddle.x, frames = 0;
+  E.update(g, 1 / 120, { nudge: 1 });
+  for (let i = 0; i < 30; i++) {
+    if (g.paddle.x !== last) frames++;
+    assert.ok(Math.abs(g.paddle.x - last) <= E.PADDLE_SPEED / 120 + 1e-9);
+    last = g.paddle.x;
+    E.update(g, 1 / 120, {});
+  }
+  assert.ok(frames >= 3, `moved over ${frames} frames`);
+});
+
+test('holding an arrow past the short delay keeps the paddle moving at full speed', () => {
+  const g = gameWith(['1111111111111']);
+  g.paddle.x = g.paddle.goal = g.paddle.w / 2;
+  E.update(g, 1 / 120, { right: true, nudge: 1 });
+  for (let i = 0; i < Math.ceil(E.HOLD_DELAY * 120); i++) E.update(g, 1 / 120, { right: true });
   const x = g.paddle.x;
-  for (let i = 0; i < 12; i++) E.update(g, 1 / 120, { right: true });
-  assert.ok(Math.abs(g.paddle.x - (x + E.PADDLE_SPEED * 0.1)) < 0.01, `moved to ${g.paddle.x}`);
-});
-
-test('pressing an arrow never jumps the paddle: each step moves it at most a few pixels', () => {
-  const g = gameWith(['1111111111111']);
-  let last = g.paddle.x, biggest = 0;
-  for (let i = 0; i < 240; i++) {
-    E.update(g, 1 / 120, { right: i % 40 < 12, left: i % 40 >= 30 });
-    biggest = Math.max(biggest, Math.abs(g.paddle.x - last));
-    last = g.paddle.x;
-  }
-  assert.ok(biggest <= E.PADDLE_SPEED / 120 + 1e-9, `biggest step ${biggest}`);
-});
-
-test('the first moment of a press moves the paddle only a little, then faster', () => {
-  const g = gameWith(['1111111111111']);
-  const x0 = g.paddle.x;
-  E.update(g, 1 / 120, { right: true });
-  const first = g.paddle.x - x0;
-  for (let i = 0; i < 30; i++) E.update(g, 1 / 120, { right: true });
-  const x1 = g.paddle.x;
-  E.update(g, 1 / 120, { right: true });
-  assert.ok(first > 0 && first < (g.paddle.x - x1) / 2, `first ${first}, later ${g.paddle.x - x1}`);
-});
-
-test('a quick tap of an arrow nudges the paddle a short smooth distance', () => {
-  const g = gameWith(['1111111111111']);
-  const x0 = g.paddle.x;
-  for (let i = 0; i < 12; i++) E.update(g, 1 / 120, { right: true }); // a 0.1 second tap
-  for (let i = 0; i < 30; i++) E.update(g, 1 / 120, {});
-  const moved = g.paddle.x - x0;
-  assert.equal(g.paddle.vx, 0);
-  assert.ok(moved > 5 && moved < 40, `moved ${moved}`);
-});
-
-test('letting go of an arrow brings the paddle to a stop within a tenth of a second', () => {
-  const g = gameWith(['1111111111111']);
-  g.paddle.x = 100;
-  for (let i = 0; i < 60; i++) E.update(g, 1 / 120, { right: true });
-  for (let i = 0; i < 12; i++) E.update(g, 1 / 120, {});
-  assert.equal(g.paddle.vx, 0);
-});
-
-test('the paddle keeps moving for the whole time an arrow is held', () => {
-  const g = gameWith(['1111111111111']);
-  g.paddle.x = g.paddle.w / 2;
-  let last = g.paddle.x;
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < 12; i++) {
+    const before = g.paddle.x;
     E.update(g, 1 / 120, { right: true });
-    assert.ok(g.paddle.x > last, `stalled at step ${i}`);
-    last = g.paddle.x;
+    assert.ok(Math.abs(g.paddle.x - before - E.PADDLE_SPEED / 120) < 1e-6, `frame ${i} moved ${g.paddle.x - before}`);
   }
+  assert.ok(Math.abs(g.paddle.x - (x + E.PADDLE_SPEED * 0.1)) < 1e-6);
 });
 
-test('the default paddle top speed is gentler than before', () => {
-  assert.ok(E.PADDLE_SPEED <= 650, `speed ${E.PADDLE_SPEED}`);
+test('letting go after a long hold stops the paddle right where it is', () => {
+  const g = gameWith(['1111111111111']);
+  g.paddle.x = g.paddle.goal = 100;
+  for (let i = 0; i < 60; i++) E.update(g, 1 / 120, { right: true, nudge: i === 0 ? 1 : 0 });
+  E.update(g, 1 / 120, {});
+  const at = g.paddle.x;
+  for (let i = 0; i < 30; i++) E.update(g, 1 / 120, {});
+  assert.equal(g.paddle.x, at);
+  assert.equal(g.paddle.vx, 0);
+});
+
+test('holding an arrow just under the delay still moves only one step', () => {
+  const g = gameWith(['1111111111111']);
+  const x0 = g.paddle.x;
+  const frames = Math.floor(E.HOLD_DELAY * 120) - 2;
+  for (let i = 0; i < frames; i++) E.update(g, 1 / 120, { left: true, nudge: i === 0 ? -1 : 0 });
+  for (let i = 0; i < 60; i++) E.update(g, 1 / 120, {});
+  assert.equal(g.paddle.x, x0 - E.PADDLE_STEP);
+});
+
+test('the paddle speed is back to the earlier 820', () => {
+  assert.equal(E.PADDLE_SPEED, 820);
 });
 
 test('holding the left arrow stops the paddle at the left wall', () => {
@@ -153,7 +175,7 @@ test('with no arrow held the paddle stays where it is', () => {
   assert.equal(g.paddle.x, x0);
 });
 
-/** Steer with the arrows only: head for where the lowest falling ball will cross the paddle line. */
+/** Steer with arrow clicks only: head for where the lowest falling ball will cross the paddle line. */
 function arrowPilot(g, rng, state) {
   const free = g.balls.filter(b => !b.stuck);
   const falling = free.filter(b => b.vy > 0).sort((a, b) => b.y - a.y);
@@ -181,18 +203,25 @@ function arrowPilot(g, rng, state) {
     }
     target = x + state.aim;
   }
-  // let go early enough to glide to a stop on the target
-  const d = target - g.paddle.x, v = g.paddle.vx;
-  const stopping = v * Math.abs(v) / (2 * E.PADDLE_BRAKE);
-  const gap = d - stopping;
-  return { left: gap < -3, right: gap > 3, launch: g.mode === 'serve' || rng() < 0.02, fire: true };
+  // far away: hold the arrow and let go on the target; close by: click one step at a time
+  const p = g.paddle, d = target - p.x, reach = E.PADDLE_SPEED / 120;
+  let nudge = 0, left = false, right = false;
+  if (state.hold) {
+    if (Math.sign(d) === state.hold && Math.abs(d) > reach) { right = state.hold > 0; left = state.hold < 0; }
+    else state.hold = 0;
+  } else if (Math.abs(d) > 60) {
+    state.hold = Math.sign(d); right = state.hold > 0; left = state.hold < 0;
+  } else if (p.goal === p.x && Math.abs(d) >= E.PADDLE_STEP / 2) {
+    nudge = Math.sign(d);
+  }
+  return { nudge, left, right, launch: g.mode === 'serve' || rng() < 0.02, fire: true };
 }
 
 for (const [i, level] of LEVELS.entries()) {
   test(`level ${i + 1} (${level.name}) can be cleared steering only with the arrows`, () => {
     const g = E.createGame({ seed: 7, startLevel: i, lives: 99 });
     const rng = E.mulberry32(8);
-    const pilot = { aim: 0 };
+    const pilot = { aim: 0, hold: 0 };
     const dt = 1 / 120;
     for (let t = 0; t < 6000 && g.mode !== 'cleared' && g.mode !== 'won'; t += dt) {
       E.update(g, dt, arrowPilot(g, rng, pilot));

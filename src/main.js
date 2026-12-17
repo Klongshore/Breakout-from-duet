@@ -21,7 +21,7 @@
   var game = null;
   var run = null;                 // { levels, start, custom, fromEditor }
   var screen = 'title';           // title | playing | paused | ended | editor
-  var input = { pointerX: null, left: false, right: false, launch: false, fire: false }; // pointerX stays null: the paddle moves only by arrows
+  var input = { pointerX: null, left: false, right: false, nudge: 0, launch: false, fire: false }; // pointerX stays null: the paddle moves only by arrows
   var touch = false;
   var ui = { best: save.best, muted: save.muted, overlay: true, touch: false };
 
@@ -145,6 +145,7 @@
     Audio.unlock();
     if (screen === 'playing') { input.launch = true; input.fire = true; }
   });
+  canvas.addEventListener('touchstart', function (e) { e.preventDefault(); }, { passive: false }); // no long-press buzz
   root.addEventListener('pointerup', function () { input.fire = false; });
 
   /** Make a button act while it is held down, by mouse, touch or pen. */
@@ -168,17 +169,20 @@
     root.addEventListener('pointerup', up);
     root.addEventListener('pointercancel', up);
     btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    // stop the phone treating a held button as a long press, which buzzes (haptic feedback)
+    btn.addEventListener('touchstart', function (e) { e.preventDefault(); }, { passive: false });
     btn.addEventListener('click', function (e) { e.preventDefault(); });
     return function release() { pointers = {}; btn.classList.remove('held'); };
   }
   var held = { left: false, right: false };
-  var releaseLeft = holdButton($('moveLeft'), function () { held.left = true; input.left = true; }, function () { held.left = false; input.left = keyHeld.left; });
-  var releaseRight = holdButton($('moveRight'), function () { held.right = true; input.right = true; }, function () { held.right = false; input.right = keyHeld.right; });
+  var releaseLeft = holdButton($('moveLeft'), function () { held.left = true; input.left = true; input.nudge -= 1; }, function () { held.left = false; input.left = keyHeld.left; });
+  var releaseRight = holdButton($('moveRight'), function () { held.right = true; input.right = true; input.nudge += 1; }, function () { held.right = false; input.right = keyHeld.right; });
   var releaseLaunch = holdButton($('launchBtn'), function () { if (screen === 'playing') { input.launch = true; input.fire = true; } }, function () { input.fire = false; });
   function releaseControls() {
     releaseLeft(); releaseRight(); releaseLaunch();
     held.left = held.right = keyHeld.left = keyHeld.right = false;
     input.left = input.right = input.fire = false;
+    input.nudge = 0;
   }
 
   var KEYS_LEFT = ['ArrowLeft', 'a', 'A'], KEYS_RIGHT = ['ArrowRight', 'd', 'D'];
@@ -188,8 +192,8 @@
     if (screen === 'editor') return;
     var tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-    if (KEYS_LEFT.indexOf(k) >= 0) { keyHeld.left = input.left = true; e.preventDefault(); }
-    else if (KEYS_RIGHT.indexOf(k) >= 0) { keyHeld.right = input.right = true; e.preventDefault(); }
+    if (KEYS_LEFT.indexOf(k) >= 0) { if (!e.repeat) input.nudge -= 1; keyHeld.left = input.left = true; e.preventDefault(); }
+    else if (KEYS_RIGHT.indexOf(k) >= 0) { if (!e.repeat) input.nudge += 1; keyHeld.right = input.right = true; e.preventDefault(); }
     else if (k === ' ' || k === 'Spacebar') {
       if (screen === 'playing') { e.preventDefault(); if (!e.repeat) input.launch = true; input.fire = true; }
       else if (screen === 'title' && doc.activeElement === doc.body) { e.preventDefault(); $('play').click(); }
