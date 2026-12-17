@@ -26,7 +26,7 @@
   var MAX_CAPSULES = 4;
   var MAX_BOUNCE = Math.PI / 3;       // 60 degrees either side of straight up
   var MIN_VERTICAL = 0.28;            // keeps balls from skimming sideways forever
-  var PADDLE_SPEED = 820;             // paddle speed while it moves (pixels per second), the same from the first moment
+  var PADDLE_SPEED = 960;             // paddle speed while it moves (pixels per second), the same from the first moment
   var PADDLE_STEP = 24;               // one arrow click moves the paddle this far
   var HOLD_DELAY = 0.25;              // seconds an arrow is held before the paddle keeps going on its own
   var WIDE_GROW = 1.6;                // Wide Paddle size
